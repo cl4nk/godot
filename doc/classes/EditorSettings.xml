@@ -294,6 +294,9 @@
 		<member name="docks/filesystem/automatically_open_created_scripts" type="bool" setter="" getter="">
 			If [code]true[/code], scripts created in FileSystem dock will be automatically edited.
 		</member>
+		<member name="docks/filesystem/inspect_on_click" type="bool" setter="" getter="">
+			If [code]true[/code], clicking a resource in the FileSystem dock displays it in the Inspector, without opening its dedicated editor. Scenes and scripts are ignored. If [code]false[/code], resources must be double-clicked to be inspected.
+		</member>
 		<member name="docks/filesystem/other_file_extensions" type="String" setter="" getter="">
 			A comma separated list of unsupported file extensions to show in the FileSystem dock, e.g. [code]"ico,icns"[/code].
 		</member>

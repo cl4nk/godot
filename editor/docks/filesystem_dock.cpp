@@ -44,6 +44,7 @@
 #include "core/templates/list.h"
 #include "editor/docks/editor_dock_manager.h"
 #include "editor/docks/import_dock.h"
+#include "editor/docks/inspector_dock.h"
 #include "editor/docks/scene_tree_dock.h"
 #include "editor/editor_interface.h"
 #include "editor/editor_node.h"
@@ -3980,7 +3981,45 @@ void FileSystemDock::_reselect_items_selected_on_drag_begin(bool reset) {
 	}
 }
 
+void FileSystemDock::_inspect_clicked_file(const Ref<InputEvent> &p_event, bool p_from_tree) {
+	const Ref<InputEventMouseButton> mb = p_event;
+	if (mb.is_null() || mb->get_button_index() != MouseButton::LEFT || !EDITOR_GET("docks/filesystem/inspect_on_click").operator bool()) {
+		return;
+	}
+	// Wait for the click to end, so that a file can be dragged to a property of the inspected object.
+	if (mb->is_pressed() || get_viewport()->gui_is_dragging()) {
+		return;
+	}
+
+	String path;
+	if (p_from_tree) {
+		const TreeItem *item = tree->get_item_at_position(mb->get_position());
+		path = item ? item->get_metadata(0) : Variant("");
+	} else {
+		const int idx = files->get_item_at_position(mb->get_position(), true);
+		path = idx != -1 ? files->get_item_metadata(idx) : Variant("");
+	}
+
+	const Vector<String> selection = p_from_tree ? _tree_get_selected(false) : _file_list_get_selected();
+	if (selection.size() != 1 || selection[0] != path) {
+		return;
+	}
+
+	// Scenes and scripts have their own editors, and can be slow to load.
+	const String type = ResourceLoader::get_resource_type(path);
+	if (type.is_empty() || ClassDB::is_parent_class(type, "PackedScene") || ClassDB::is_parent_class(type, "Script")) {
+		return;
+	}
+
+	const Ref<Resource> res = ResourceLoader::load(path);
+	if (res.is_valid() && res.ptr() != InspectorDock::get_inspector_singleton()->get_edited_object()) {
+		EditorNode::get_singleton()->push_item(res.ptr(), "", true);
+	}
+}
+
 void FileSystemDock::_tree_gui_input(Ref<InputEvent> p_event) {
+	_inspect_clicked_file(p_event, true);
+
 	Ref<InputEventMouseMotion> mm = p_event;
 	if (mm.is_valid()) {
 		TreeItem *item = tree->get_item_at_position(mm->get_position());
@@ -4067,6 +4106,8 @@ bool FileSystemDock::_handle_custom_context_callback(Ref<InputEvent> p_event, co
 }
 
 void FileSystemDock::_file_list_gui_input(Ref<InputEvent> p_event) {
+	_inspect_clicked_file(p_event, false);
+
 	Ref<InputEventMouseMotion> mm = p_event;
 	if (mm.is_valid() && holding_branch) {
 		const int item_idx = files->get_item_at_position(mm->get_position(), true);
