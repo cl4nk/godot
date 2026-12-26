@@ -2461,7 +2461,7 @@ void CSharpScript::_ensure_trampolines() {
 		return;
 	}
 
-	MutexLock lock(CSharpLanguage::get_singleton()->script_instances_mutex);
+	MutexLock lock(trampolines_mutex);
 	if (trampolines_outdated.is_set()) {
 		_update_trampolines();
 	}

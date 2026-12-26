@@ -239,6 +239,7 @@ private:
 	bool should_fallback_to_legacy_trampolines = true;
 	/// Set until the trampolines are updated, which is delayed in the editor for scripts that aren't tools.
 	SafeFlag trampolines_outdated;
+	Mutex trampolines_mutex;
 
 	bool _has_method_mapping_to_proxy_include_base(const StringName &p_name) const;
 
