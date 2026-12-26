@@ -44,6 +44,7 @@ class FileSystemPathBar : public LineEdit {
 	String path;
 	Vector<String> folders;
 	bool update_queued = false;
+	Ref<Theme> buttons_editor_theme; // The editor theme used by the buttons.
 
 	HBoxContainer *path_hb = nullptr;
 	Button *hidden_folders_button = nullptr;

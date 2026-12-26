@@ -46,11 +46,17 @@ void FileSystemPathBar::_notification(int p_what) {
 			connect("editing_toggled", callable_mp(this, &FileSystemPathBar::_editing_toggled));
 		} break;
 
-		case NOTIFICATION_THEME_CHANGED:
-		case NOTIFICATION_LAYOUT_DIRECTION_CHANGED: {
+		case NOTIFICATION_THEME_CHANGED: {
+			// Moving the dock also sends this notification, but the buttons only need an update when the theme is another one.
+			const Ref<Theme> theme = EditorNode::get_singleton()->get_editor_theme();
+			if (buttons_editor_theme == theme) {
+				break;
+			}
+			buttons_editor_theme = theme;
+
 			// Use narrow buttons, to display as many folders as possible.
 			List<StringName> style_names;
-			EditorNode::get_singleton()->get_editor_theme()->get_stylebox_list(SceneStringName(FlatButton), &style_names);
+			theme->get_stylebox_list(SceneStringName(FlatButton), &style_names);
 
 			Ref<Theme> buttons_theme;
 			buttons_theme.instantiate();
@@ -63,6 +69,10 @@ void FileSystemPathBar::_notification(int p_what) {
 			path_hb->set_theme(buttons_theme);
 
 			hidden_folders_button->set_button_icon(get_editor_theme_icon(SNAME("GuiEllipsis")));
+			_queue_update();
+		} break;
+
+		case NOTIFICATION_LAYOUT_DIRECTION_CHANGED: {
 			_queue_update();
 		} break;
 
