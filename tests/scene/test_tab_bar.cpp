@@ -905,6 +905,17 @@ TEST_CASE("[SceneTree][TabBar] layout and offset") {
 		SEND_GUI_MOUSE_BUTTON_RELEASED_EVENT(previous_button, MouseButton::LEFT, MouseButtonMask::NONE, Key::NONE);
 		CHECK(tab_bar->get_tab_offset() == 0);
 
+		// The button on the left is now hidden. Clicking again doesn't reach the tab below until the mouse leaves it.
+		tab_bar->set_current_tab(2);
+		tab_bar->set_tab_offset(0);
+		SEND_GUI_MOUSE_BUTTON_EVENT(previous_button, MouseButton::LEFT, MouseButtonMask::LEFT, Key::NONE);
+		SEND_GUI_MOUSE_BUTTON_RELEASED_EVENT(previous_button, MouseButton::LEFT, MouseButtonMask::NONE, Key::NONE);
+		CHECK(tab_bar->get_current_tab() == 2);
+		SEND_GUI_MOUSE_MOTION_EVENT(Point2(decrement_width + 10, 1), MouseButtonMask::NONE, Key::NONE);
+		SEND_GUI_MOUSE_BUTTON_EVENT(previous_button, MouseButton::LEFT, MouseButtonMask::LEFT, Key::NONE);
+		SEND_GUI_MOUSE_BUTTON_RELEASED_EVENT(previous_button, MouseButton::LEFT, MouseButtonMask::NONE, Key::NONE);
+		CHECK(tab_bar->get_current_tab() == 0);
+
 		// Positions are mirrored in right-to-left layouts.
 		tab_bar->set_layout_direction(Control::LAYOUT_DIRECTION_RTL);
 		MessageQueue::get_singleton()->flush();

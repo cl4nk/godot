@@ -115,6 +115,8 @@ private:
 	int max_drawn_tab = 0;
 	int highlight_arrow = -1;
 	bool buttons_visible = false;
+	// Area of a button hidden by the last click on it. Until the mouse leaves it, clicks there are ignored instead of reaching a tab.
+	Rect2 hidden_scroll_button_rect;
 	bool missing_right = false;
 	Vector<Tab> tabs;
 	int current = -1;
@@ -341,6 +343,7 @@ public:
 	void set_tab_offset(int p_offset);
 	int get_tab_offset() const;
 	bool get_offset_buttons_visible() const;
+	bool is_scroll_button_at_point(const Point2 &p_point) const;
 
 	void remove_tab(int p_idx);
 

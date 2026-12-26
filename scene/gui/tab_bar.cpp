@@ -174,16 +174,21 @@ Rect2 TabBar::_get_scroll_button_rect(bool p_next) const {
 }
 
 bool TabBar::_handle_scroll_button(const Point2 &p_pos) {
-	const bool next = _get_scroll_button_rect(true).has_point(p_pos);
-	if (!next && !_get_scroll_button_rect(false).has_point(p_pos)) {
+	if (!is_scroll_button_at_point(p_pos)) {
 		return false;
 	}
 
-	if (_can_scroll(next)) {
+	const bool next = _get_scroll_button_rect(true).has_point(p_pos);
+	const Rect2 rect = _get_scroll_button_rect(next);
+	if (rect.has_point(p_pos) && _can_scroll(next)) {
 		offset += next ? 1 : -1;
 		play_theme_sound(theme_cache.pressed_sound);
 		_update_cache();
 		queue_redraw();
+
+		if (!_get_scroll_button_rect(next).has_area()) {
+			hidden_scroll_button_rect = rect;
+		}
 	} else {
 		play_theme_sound(theme_cache.pressed_disabled_sound);
 	}
@@ -191,6 +196,13 @@ bool TabBar::_handle_scroll_button(const Point2 &p_pos) {
 }
 
 void TabBar::_update_scroll_button_highlight(const Point2 &p_pos) {
+	if (!hidden_scroll_button_rect.has_point(p_pos)) {
+		hidden_scroll_button_rect = Rect2();
+	}
+	if (!buttons_visible) {
+		return;
+	}
+
 	int new_highlight = -1;
 	if (_get_scroll_button_rect(true).has_point(p_pos)) {
 		new_highlight = 1;
@@ -233,9 +245,7 @@ void TabBar::gui_input(const Ref<InputEvent> &p_event) {
 	if (mm.is_valid() && event_device_id != InputEvent::DEVICE_ID_EMULATION) {
 		Point2 pos = mm->get_position();
 
-		if (buttons_visible) {
-			_update_scroll_button_highlight(pos);
-		}
+		_update_scroll_button_highlight(pos);
 
 		if (get_viewport()->gui_is_dragging() && can_drop_data(pos, get_viewport()->gui_get_drag_data())) {
 			if (!dragging_valid_tab) {
@@ -311,10 +321,8 @@ void TabBar::gui_input(const Ref<InputEvent> &p_event) {
 			Point2 pos = mb->get_position();
 			bool selecting = mb->get_button_index() == MouseButton::LEFT || (select_with_rmb && mb->get_button_index() == MouseButton::RIGHT);
 
-			if (buttons_visible && selecting) {
-				if (_handle_scroll_button(pos)) {
-					return;
-				}
+			if (selecting && _handle_scroll_button(pos)) {
+				return;
 			}
 
 			if (tabs.is_empty()) {
@@ -382,9 +390,7 @@ void TabBar::gui_input(const Ref<InputEvent> &p_event) {
 	if (drag.is_valid() && event_device_id != InputEvent::DEVICE_ID_EMULATION) {
 		Point2 pos = drag->get_position();
 
-		if (buttons_visible) {
-			_update_scroll_button_highlight(pos);
-		}
+		_update_scroll_button_highlight(pos);
 
 		if (get_viewport()->gui_is_dragging() && can_drop_data(pos, get_viewport()->gui_get_drag_data())) {
 			if (!dragging_valid_tab) {
@@ -478,10 +484,8 @@ void TabBar::gui_input(const Ref<InputEvent> &p_event) {
 			drag_accum = Vector2();
 			tab_pressing = -1;
 
-			if (buttons_visible) {
-				if (_handle_scroll_button(pos)) {
-					return;
-				}
+			if (_handle_scroll_button(pos)) {
+				return;
 			}
 
 			if (tabs.is_empty()) {
@@ -1144,6 +1148,13 @@ bool TabBar::get_offset_buttons_visible() const {
 	return buttons_visible;
 }
 
+bool TabBar::is_scroll_button_at_point(const Point2 &p_point) const {
+	if (hidden_scroll_button_rect.has_point(p_point)) {
+		return true;
+	}
+	return buttons_visible && (_get_scroll_button_rect(false).has_point(p_point) || _get_scroll_button_rect(true).has_point(p_point));
+}
+
 void TabBar::set_tab_title(int p_tab, const String &p_title) {
 	ERR_FAIL_INDEX(p_tab, tabs.size());
 
@@ -1733,6 +1744,7 @@ void TabBar::_on_mouse_exited() {
 	cb_hover = -1;
 	hover = -1;
 	highlight_arrow = -1;
+	hidden_scroll_button_rect = Rect2();
 	dragging_valid_tab = false;
 
 	_update_cache(false);
