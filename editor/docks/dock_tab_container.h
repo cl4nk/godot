@@ -83,6 +83,7 @@ class DockTabContainer : public TabContainer {
 	void _pre_popup(const Size2i &p_size);
 	void _tab_rmb_clicked(int p_tab_idx);
 	void _tab_clicked();
+	void _tab_button_pressed(int p_tab_idx);
 
 protected:
 	DockContextPopup *dock_context_popup = nullptr;

@@ -91,6 +91,7 @@ private:
 		bool disabled = false;
 		bool hidden = false;
 		bool truncated = false;
+		bool pinned = false;
 
 		Variant metadata;
 		int ofs_cache = 0;
@@ -113,6 +114,10 @@ private:
 
 	int offset = 0;
 	int max_drawn_tab = 0;
+	// The first tabs, which are pinned and stay visible when scrolling. It's 0 when there isn't enough room for them.
+	int fixed_tab_count = 0;
+	int fixed_tabs_width = 0;
+	int scroll_previous_button_ofs = 0;
 	int highlight_arrow = -1;
 	bool buttons_visible = false;
 	// Clicking a scroll button repeatedly can hide it. The remaining clicks are ignored instead of reaching what is below.
@@ -217,6 +222,10 @@ private:
 
 	int get_tab_width(int p_idx) const;
 	Size2 _get_tab_icon_size(int p_idx) const;
+	int _get_first_scrolled_tab() const { return fixed_tab_count + offset; }
+	bool _is_tab_drawn(int p_idx) const { return p_idx <= max_drawn_tab && (p_idx < fixed_tab_count || p_idx >= _get_first_scrolled_tab()); }
+	void _update_fixed_tabs(int p_limit);
+	Point2 _clamp_drop_point(const Point2 &p_point, const Dictionary &p_drag_data) const;
 	void _ensure_no_over_offset();
 	bool _can_deselect() const;
 
@@ -242,6 +251,7 @@ private:
 	bool _handle_scroll_button(const Point2 &p_pos);
 	void _update_scroll_button_highlight(const Point2 &p_pos);
 	void _draw_scroll_button(bool p_next);
+	bool _press_tab_button(const Point2 &p_pos, bool p_selecting);
 
 protected:
 	virtual void gui_input(const Ref<InputEvent> &p_event) override;
@@ -296,6 +306,11 @@ public:
 
 	void set_tab_disabled(int p_tab, bool p_disabled);
 	bool is_tab_disabled(int p_tab) const;
+
+	// Pinned tabs stay before the other tabs when dragging, and stay visible when scrolling.
+	void set_tab_pinned(int p_tab, bool p_pinned);
+	bool is_tab_pinned(int p_tab) const;
+	int clamp_index_to_pinned_tabs(int p_index, bool p_pinned, int p_ignored_tab = -1) const;
 
 	void set_tab_hidden(int p_tab, bool p_hidden);
 	bool is_tab_hidden(int p_tab) const;

@@ -925,6 +925,47 @@ TEST_CASE("[SceneTree][TabBar] layout and offset") {
 		CHECK(tab_bar->get_tab_rect(1).get_end().x == tab_bar->get_size().x - increment_width);
 	}
 
+	SUBCASE("[TabBar] pinned tabs") {
+		const float decrement_width = tab_bar->get_theme_icon("decrement_icon")->get_width();
+		const float increment_width = tab_bar->get_theme_icon("increment_icon")->get_width();
+		tab_bar->add_theme_constant_override("scroll_buttons_split", 1);
+		tab_bar->set_clip_tabs(true);
+		tab_bar->add_tab("tab3");
+		tab_bar->set_tab_pinned(0, true);
+		CHECK(tab_bar->is_tab_pinned(0));
+
+		// Pinned tabs stay before the others.
+		CHECK(tab_bar->clamp_index_to_pinned_tabs(0, false) == 1);
+		CHECK(tab_bar->clamp_index_to_pinned_tabs(3, false) == 3);
+		CHECK(tab_bar->clamp_index_to_pinned_tabs(3, true) == 1);
+		CHECK(tab_bar->clamp_index_to_pinned_tabs(3, true, 0) == 0);
+
+		// The pinned tab doesn't move when scrolling, and the button is placed after it.
+		tab_bar->set_size(Size2(tab_rects[0].size.x + tab_rects[2].size.x + decrement_width + increment_width, all_tabs_size.y));
+		MessageQueue::get_singleton()->flush();
+		tab_bar->set_tab_offset(1);
+		CHECK(tab_bar->get_tab_rect(0).position.x == 0);
+		CHECK(tab_bar->get_tab_rect(2).position.x == tab_rects[0].size.x + decrement_width);
+		CHECK(tab_bar->get_tab_idx_at_point(Point2(1, 1)) == 0);
+		CHECK(tab_bar->is_scroll_button_at_point(Point2(tab_rects[0].size.x + 1, 1)));
+
+		// Selecting a tab scrolls to it, unless it's pinned.
+		tab_bar->set_current_tab(3);
+		const int last_offset = tab_bar->get_tab_offset();
+		CHECK(last_offset > 0);
+		tab_bar->set_current_tab(0);
+		CHECK(tab_bar->get_tab_offset() == last_offset);
+		tab_bar->set_current_tab(1);
+		CHECK(tab_bar->get_tab_offset() == 0);
+
+		// The pinned tab scrolls when it doesn't leave enough room for the others.
+		tab_bar->set_size(Size2(tab_rects[2].size.x + decrement_width + increment_width, all_tabs_size.y));
+		MessageQueue::get_singleton()->flush();
+		tab_bar->set_current_tab(2);
+		CHECK(tab_bar->get_tab_offset() == 2);
+		CHECK(tab_bar->get_tab_rect(2).position.x == decrement_width);
+	}
+
 	SUBCASE("[TabBar] tab separation") {
 		tab_bar->set_tab_alignment(TabBar::ALIGNMENT_LEFT);
 		tab_bar->set_clip_tabs(false);
@@ -1295,6 +1336,15 @@ TEST_CASE("[SceneTree][TabBar] Mouse interaction") {
 		SIGNAL_CHECK_FALSE("tab_button_pressed");
 		// It does not remove the tab.
 		CHECK(tab_bar->get_tab_count() == 3);
+
+		// A single click is also enough when tabs are switched on release, and it doesn't switch the tab.
+		tab_bar->set_switch_on_release(true);
+		SEND_GUI_MOUSE_BUTTON_EVENT(cb_pos, MouseButton::LEFT, MouseButtonMask::LEFT, Key::NONE);
+		SIGNAL_CHECK_FALSE("tab_close_pressed");
+		SEND_GUI_MOUSE_BUTTON_RELEASED_EVENT(cb_pos, MouseButton::LEFT, MouseButtonMask::NONE, Key::NONE);
+		SIGNAL_CHECK("tab_close_pressed", { { 0 } });
+		SIGNAL_CHECK_FALSE("tab_clicked");
+		SIGNAL_CHECK_FALSE("tab_selected");
 	}
 
 	SUBCASE("[TabBar] Drag and drop internally") {

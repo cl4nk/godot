@@ -158,6 +158,7 @@ public:
 	void set_dock_slot_highlighted(int p_slot, bool p_highlighted);
 
 	void set_dock_enabled(EditorDock *p_dock, bool p_enabled);
+	void set_dock_pinned(EditorDock *p_dock, bool p_pinned);
 	void close_dock(EditorDock *p_dock);
 	void open_dock(EditorDock *p_dock, bool p_set_current = true);
 	void focus_dock(EditorDock *p_dock);
@@ -209,6 +210,7 @@ private:
 	Button *make_float_button = nullptr;
 	Button *tab_move_left_button = nullptr;
 	Button *tab_move_right_button = nullptr;
+	Button *pin_button = nullptr;
 	Button *close_button = nullptr;
 
 	DockSlotGrid *dock_select = nullptr;
@@ -222,6 +224,7 @@ private:
 	void _tab_move_right();
 	void _close_dock();
 	void _float_dock();
+	void _toggle_dock_pinned();
 
 	void _update_buttons();
 

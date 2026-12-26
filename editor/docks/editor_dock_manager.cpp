@@ -483,9 +483,14 @@ void EditorDockManager::save_docks_to_config(Ref<ConfigFile> p_layout, const Str
 	p_layout->set_value(p_section, "dock_floating", floating_docks_dump);
 
 	Array closed_docks_dump;
+	Array pinned_docks_dump;
 	for (const EditorDock *dock : all_docks) {
 		const String section_name = p_section + "/" + dock->get_effective_layout_key();
 		dock->save_layout_to_config(p_layout, section_name);
+
+		if (dock->pinned) {
+			pinned_docks_dump.push_back(dock->get_effective_layout_key());
+		}
 
 		if (dock->is_open) {
 			continue;
@@ -509,6 +514,7 @@ void EditorDockManager::save_docks_to_config(Ref<ConfigFile> p_layout, const Str
 		p_layout->set_value(p_section, config_key, names);
 	}
 	p_layout->set_value(p_section, "dock_closed", closed_docks_dump);
+	p_layout->set_value(p_section, "dock_pinned", pinned_docks_dump);
 
 	// Distraction-free mode hides both the sides and lower docks, so skip to avoid overriding those values.
 	if (!EditorNode::get_singleton()->is_distraction_free_mode_enabled()) {
@@ -550,13 +556,21 @@ void EditorDockManager::save_docks_to_config(Ref<ConfigFile> p_layout, const Str
 void EditorDockManager::load_docks_from_config(Ref<ConfigFile> p_layout, const String &p_section, bool p_first_load) {
 	Dictionary floating_docks_dump = p_layout->get_value(p_section, "dock_floating", Dictionary());
 	Array closed_docks = p_layout->get_value(p_section, "dock_closed", Array());
+	Array pinned_docks = p_layout->get_value(p_section, "dock_pinned", Array());
 
 	bool allow_floating_docks = EditorNode::get_singleton()->is_multi_window_enabled() && (!p_first_load || EDITOR_GET("interface/multi_window/restore_windows_on_load"));
 
 	// Store the docks by name for easy lookup.
 	HashMap<String, EditorDock *> dock_map;
 	for (EditorDock *dock : all_docks) {
-		dock_map[dock->get_effective_layout_key()] = dock;
+		const String name = dock->get_effective_layout_key();
+		dock_map[name] = dock;
+
+		const bool pinned = pinned_docks.has(name);
+		if (dock->pinned != pinned) {
+			dock->pinned = pinned;
+			_queue_update_tab_style(dock);
+		}
 	}
 
 	// Load docks by slot. Index -1 is for docks that have no slot.
@@ -669,6 +683,24 @@ void EditorDockManager::set_dock_enabled(EditorDock *p_dock, bool p_enabled) {
 	} else {
 		close_dock(p_dock);
 	}
+}
+
+void EditorDockManager::set_dock_pinned(EditorDock *p_dock, bool p_pinned) {
+	ERR_FAIL_NULL(p_dock);
+	ERR_FAIL_COND_MSG(!all_docks.has(p_dock), vformat("Cannot pin unknown dock '%s'.", p_dock->get_display_title()));
+
+	if (p_dock->pinned == p_pinned) {
+		return;
+	}
+	p_dock->pinned = p_pinned;
+
+	DockTabContainer *tab_container = p_dock->get_parent_container();
+	if (tab_container) {
+		p_dock->update_tab_style();
+		// Pinned docks are always before the others, so the dock may have to move.
+		p_dock->set_tab_index(tab_container->get_tab_idx_from_control(p_dock), false);
+	}
+	_update_layout();
 }
 
 void EditorDockManager::close_dock(EditorDock *p_dock) {
@@ -916,6 +948,7 @@ void DockContextPopup::_notification(int p_what) {
 				tab_move_left_button->set_tooltip_text(TTR("Move this dock left one tab."));
 				tab_move_right_button->set_tooltip_text(TTR("Move this dock right one tab."));
 			}
+			pin_button->set_button_icon(get_editor_theme_icon(SNAME("Pin")));
 			close_button->set_button_icon(get_editor_theme_icon(SNAME("Close")));
 		} break;
 	}
@@ -962,6 +995,11 @@ void DockContextPopup::_float_dock() {
 	dock_manager->_open_dock_in_window(context_dock);
 }
 
+void DockContextPopup::_toggle_dock_pinned() {
+	hide();
+	dock_manager->set_dock_pinned(context_dock, !context_dock->pinned);
+}
+
 void DockContextPopup::_update_buttons() {
 	if (context_dock->global || context_dock->closable) {
 		close_button->set_tooltip_text(TTRC("Close this dock."));
@@ -980,14 +1018,19 @@ void DockContextPopup::_update_buttons() {
 		}
 	}
 
+	DockTabContainer *context_tab_container = context_dock->get_parent_container();
+	pin_button->set_text(context_dock->pinned ? TTRC("Unpin Tab") : TTRC("Pin Tab"));
+	pin_button->set_disabled(!context_tab_container);
+
 	// Update tab move buttons.
 	tab_move_left_button->set_disabled(true);
 	tab_move_right_button->set_disabled(true);
-	DockTabContainer *context_tab_container = context_dock->get_parent_container();
 	if (context_tab_container && context_tab_container->get_tab_count() > 0) {
 		int context_tab_index = context_tab_container->get_tab_idx_from_control(context_dock);
-		tab_move_left_button->set_disabled(context_tab_index == 0);
-		tab_move_right_button->set_disabled(context_tab_index >= context_tab_container->get_tab_count() - 1);
+		// Tabs can't move past the edge between the pinned ones and the others.
+		const TabBar *tab_bar = context_tab_container->get_tab_bar();
+		tab_move_left_button->set_disabled(context_tab_index == 0 || tab_bar->clamp_index_to_pinned_tabs(context_tab_index - 1, context_dock->pinned, context_tab_index) == context_tab_index);
+		tab_move_right_button->set_disabled(context_tab_index >= context_tab_container->get_tab_count() - 1 || tab_bar->clamp_index_to_pinned_tabs(context_tab_index + 1, context_dock->pinned, context_tab_index) == context_tab_index);
 	}
 	reset_size();
 }
@@ -1052,6 +1095,13 @@ DockContextPopup::DockContextPopup() {
 	make_float_button->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	make_float_button->connect(SceneStringName(pressed), callable_mp(this, &DockContextPopup::_float_dock));
 	dock_select_popup_vb->add_child(make_float_button);
+
+	pin_button = memnew(Button);
+	pin_button->set_tooltip_text(TTRC("Pinned tabs stay before the others, and stay visible when the tabs are scrolled."));
+	pin_button->set_focus_mode(Control::FOCUS_ACCESSIBILITY);
+	pin_button->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+	pin_button->connect(SceneStringName(pressed), callable_mp(this, &DockContextPopup::_toggle_dock_pinned));
+	dock_select_popup_vb->add_child(pin_button);
 
 	close_button = memnew(Button);
 	close_button->set_text(TTRC("Close"));

@@ -307,6 +307,8 @@ void EditorDock::update_tab_style() {
 	ERR_FAIL_COND(index == -1);
 
 	parent_dock_container->get_tab_bar()->set_font_color_override_all(index, title_color);
+	parent_dock_container->get_tab_bar()->set_tab_pinned(index, pinned);
+	parent_dock_container->set_tab_button_icon(index, pinned ? get_editor_theme_icon(SNAME("Pin")) : Ref<Texture2D>());
 
 	const Ref<Texture2D> icon = get_effective_icon(callable_mp((Control *)this, &Control::get_editor_theme_icon));
 	bool assign_icon = force_show_icon;

@@ -169,7 +169,7 @@ Rect2 TabBar::_get_scroll_button_rect(bool p_next) const {
 	const int width = _get_scroll_button_width(p_next);
 	int ofs = size.width - _get_scroll_button_width(true);
 	if (!p_next) {
-		ofs = theme_cache.scroll_buttons_split ? 0 : ofs - width;
+		ofs = theme_cache.scroll_buttons_split ? scroll_previous_button_ofs : ofs - width;
 	}
 	return Rect2(is_layout_rtl() ? size.width - ofs - width : ofs, 0, width, size.height);
 }
@@ -229,6 +229,34 @@ void TabBar::_draw_scroll_button(bool p_next) {
 
 	const int vofs = (rect.size.height - icon->get_height()) / 2;
 	draw_texture(icon, Point2(rect.position.x, vofs), Color(1, 1, 1, enabled ? 1.0 : 0.5));
+}
+
+bool TabBar::_press_tab_button(const Point2 &p_pos, bool p_selecting) {
+	const int found = get_tab_idx_at_point(p_pos);
+	if (found == -1) {
+		return false;
+	}
+
+	const bool on_right_button = tabs[found].rb_rect.has_point(p_pos);
+	const bool on_close_button = tabs[found].cb_rect.has_point(p_pos) && (cb_displaypolicy == CLOSE_BUTTON_SHOW_ALWAYS || (cb_displaypolicy == CLOSE_BUTTON_SHOW_ACTIVE_ONLY && found == current));
+	if (!on_right_button && !on_close_button) {
+		return false;
+	}
+
+	if (p_selecting) {
+		if (on_right_button) {
+			rb_pressing = true;
+		} else {
+			cb_pressing = true;
+		}
+		_update_hover();
+		queue_redraw();
+
+		if (current != found) {
+			play_theme_sound(theme_cache.pressed_sound);
+		}
+	}
+	return true;
 }
 
 void TabBar::gui_input(const Ref<InputEvent> &p_event) {
@@ -296,6 +324,7 @@ void TabBar::gui_input(const Ref<InputEvent> &p_event) {
 
 			rb_pressing = false;
 			queue_redraw();
+			return;
 		}
 
 		if (cb_pressing && !mb->is_pressed() && mb->get_button_index() == MouseButton::LEFT) {
@@ -306,6 +335,7 @@ void TabBar::gui_input(const Ref<InputEvent> &p_event) {
 
 			cb_pressing = false;
 			queue_redraw();
+			return;
 		}
 
 		if (close_with_middle_mouse && mb->is_pressed() && mb->get_button_index() == MouseButton::MIDDLE) {
@@ -314,10 +344,15 @@ void TabBar::gui_input(const Ref<InputEvent> &p_event) {
 			}
 		}
 
-		if (mb->is_pressed() != switch_on_release) {
-			Point2 pos = mb->get_position();
-			bool selecting = mb->get_button_index() == MouseButton::LEFT || (select_with_rmb && mb->get_button_index() == MouseButton::RIGHT);
+		Point2 pos = mb->get_position();
+		bool selecting = mb->get_button_index() == MouseButton::LEFT || (select_with_rmb && mb->get_button_index() == MouseButton::RIGHT);
 
+		// Buttons are always pressed first and activated on release, even if tabs are switched on release.
+		if (mb->is_pressed() && !is_scroll_button_at_point(pos) && _press_tab_button(pos, selecting)) {
+			return;
+		}
+
+		if (mb->is_pressed() != switch_on_release) {
 			if (selecting && _handle_scroll_button(pos)) {
 				return;
 			}
@@ -329,34 +364,6 @@ void TabBar::gui_input(const Ref<InputEvent> &p_event) {
 
 			int found = get_tab_idx_at_point(pos);
 			if (found != -1) {
-				// Clicking right button icon.
-				if (tabs[found].rb_rect.has_point(pos)) {
-					if (selecting) {
-						rb_pressing = true;
-						_update_hover();
-						queue_redraw();
-
-						if (current != found) {
-							play_theme_sound(theme_cache.pressed_sound);
-						}
-					}
-					return;
-				}
-
-				// Clicking close button.
-				if (tabs[found].cb_rect.has_point(pos) && (cb_displaypolicy == CLOSE_BUTTON_SHOW_ALWAYS || (cb_displaypolicy == CLOSE_BUTTON_SHOW_ACTIVE_ONLY && found == current))) {
-					if (selecting) {
-						cb_pressing = true;
-						_update_hover();
-						queue_redraw();
-
-						if (current != found) {
-							play_theme_sound(theme_cache.pressed_sound);
-						}
-					}
-					return;
-				}
-
 				// Selecting a tab.
 				if (selecting) {
 					// Handle audio feedback separately, so that we can play the "disabled" sound when needed.
@@ -781,8 +788,8 @@ void TabBar::_notification(int p_what) {
 			}
 
 			// Draw unselected tabs in the back.
-			for (int i = offset; i <= max_drawn_tab; i++) {
-				if (tabs[i].hidden) {
+			for (int i = 0; i <= max_drawn_tab; i++) {
+				if (tabs[i].hidden || !_is_tab_drawn(i)) {
 					continue;
 				}
 
@@ -810,7 +817,7 @@ void TabBar::_notification(int p_what) {
 			}
 
 			// Draw selected tab in the front, but only if it's visible.
-			if (current >= offset && current <= max_drawn_tab && !tabs[current].hidden) {
+			if (current >= 0 && _is_tab_drawn(current) && !tabs[current].hidden) {
 				Ref<StyleBox> sb = tabs[current].disabled ? theme_cache.tab_disabled_style : theme_cache.tab_selected_style;
 				Color col = _select_color(tabs[current].font_color_overrides[DrawMode::DRAW_PRESSED], theme_cache.font_selected_color);
 
@@ -834,7 +841,8 @@ void TabBar::_draw_tab_drop(RID p_canvas_item) {
 	int x;
 	bool rtl = is_layout_rtl();
 
-	int closest_tab = get_closest_tab_idx_to_point(get_local_mouse_position());
+	const Point2 drop_point = _clamp_drop_point(get_local_mouse_position(), get_viewport()->gui_get_drag_data());
+	int closest_tab = get_closest_tab_idx_to_point(drop_point);
 	if (closest_tab != -1) {
 		Rect2 tab_rect = get_tab_rect(closest_tab);
 		x = tab_rect.position.x;
@@ -844,7 +852,7 @@ void TabBar::_draw_tab_drop(RID p_canvas_item) {
 		bool not_rightmost_tab = -1 != (rtl ? get_previous_available(closest_tab) : get_next_available(closest_tab));
 
 		// Calculate midpoint between tabs.
-		if (get_local_mouse_position().x > tab_rect.get_center().x) {
+		if (drop_point.x > tab_rect.get_center().x) {
 			x += tab_rect.size.x;
 			if (not_rightmost_tab) {
 				x += Math::ceil(0.5f * theme_cache.tab_separation);
@@ -853,7 +861,7 @@ void TabBar::_draw_tab_drop(RID p_canvas_item) {
 			x -= Math::floor(0.5f * theme_cache.tab_separation);
 		}
 	} else if (!tabs.is_empty()) {
-		if (rtl ^ (get_local_mouse_position().x < get_tab_rect(0).position.x)) {
+		if (rtl ^ (drop_point.x < get_tab_rect(0).position.x)) {
 			x = get_tab_rect(0).position.x;
 			if (rtl) {
 				x += get_tab_rect(0).size.width;
@@ -1337,6 +1345,39 @@ bool TabBar::is_tab_disabled(int p_tab) const {
 	return tabs[p_tab].disabled;
 }
 
+void TabBar::set_tab_pinned(int p_tab, bool p_pinned) {
+	ERR_FAIL_INDEX(p_tab, tabs.size());
+
+	if (tabs[p_tab].pinned == p_pinned) {
+		return;
+	}
+
+	tabs.write[p_tab].pinned = p_pinned;
+
+	_update_cache();
+	_ensure_no_over_offset();
+	if (scroll_to_selected) {
+		ensure_tab_visible(current);
+	}
+	queue_redraw();
+	update_desired_size();
+}
+
+bool TabBar::is_tab_pinned(int p_tab) const {
+	ERR_FAIL_INDEX_V(p_tab, tabs.size(), false);
+	return tabs[p_tab].pinned;
+}
+
+int TabBar::clamp_index_to_pinned_tabs(int p_index, bool p_pinned, int p_ignored_tab) const {
+	int pinned_count = 0;
+	for (int i = 0; i < tabs.size(); i++) {
+		if (tabs[i].pinned && i != p_ignored_tab) {
+			pinned_count++;
+		}
+	}
+	return p_pinned ? MIN(p_index, pinned_count) : MAX(p_index, pinned_count);
+}
+
 void TabBar::set_tab_hidden(int p_tab, bool p_hidden) {
 	ERR_FAIL_INDEX(p_tab, tabs.size());
 
@@ -1407,8 +1448,8 @@ void TabBar::_update_hover() {
 	// Test hovering to display right or close button.
 	int hover_now = -1;
 	int hover_buttons = -1;
-	for (int i = offset; i <= max_drawn_tab; i++) {
-		if (tabs[i].hidden) {
+	for (int i = 0; i <= max_drawn_tab; i++) {
+		if (tabs[i].hidden || !_is_tab_drawn(i)) {
 			continue;
 		}
 
@@ -1471,9 +1512,6 @@ void TabBar::_update_cache(bool p_update_hover) {
 	int effective_max_width = max_width > 0 ? MIN(max_width, combined_max_width) : combined_max_width;
 
 	int limit = combined_max.width > 0 ? MIN(combined_max.width, get_size().width) : get_size().width;
-	// Available width when the last tab is drawn, and when it isn't.
-	const int limit_at_end = limit - _get_scroll_buttons_space(offset > 0, false);
-	const int limit_minus_buttons = limit - _get_scroll_buttons_space(offset > 0, true);
 
 	// Calculate sizing information for the chosen tab sizing mode.
 	int visible_count = 0;
@@ -1537,10 +1575,7 @@ void TabBar::_update_cache(bool p_update_hover) {
 		}
 	}
 
-	int w = 0;
 	int visible_index = 0;
-
-	max_drawn_tab = tabs.size() - 1;
 
 	for (int i = 0; i < tabs.size(); i++) {
 		int natural_width = tabs[i].size_cache;
@@ -1580,8 +1615,20 @@ void TabBar::_update_cache(bool p_update_hover) {
 			tabs.write[i].text_buf->set_width(tabs[i].size_text);
 			tabs.write[i].size_cache = size_textless + tabs[i].size_text;
 		}
+	}
 
-		if (i < offset || i > max_drawn_tab) {
+	_update_fixed_tabs(limit);
+
+	// Available width when the last tab is drawn, and when it isn't.
+	const int limit_at_end = limit - _get_scroll_buttons_space(offset > 0, false);
+	const int limit_minus_buttons = limit - _get_scroll_buttons_space(offset > 0, true);
+
+	const int first_scrolled_tab = _get_first_scrolled_tab();
+	int w = 0;
+	max_drawn_tab = tabs.size() - 1;
+
+	for (int i = 0; i < tabs.size(); i++) {
+		if (!_is_tab_drawn(i)) {
 			tabs.write[i].ofs_cache = 0;
 			continue;
 		}
@@ -1595,7 +1642,7 @@ void TabBar::_update_cache(bool p_update_hover) {
 		w += tabs[i].size_cache;
 
 		// Check if all tabs would fit inside the area.
-		if (clip_tabs && i > offset && w > limit_at_end) {
+		if (clip_tabs && i > first_scrolled_tab && w > limit_at_end) {
 			tabs.write[i].ofs_cache = 0;
 
 			w -= tabs[i].size_cache;
@@ -1603,7 +1650,7 @@ void TabBar::_update_cache(bool p_update_hover) {
 
 			max_drawn_tab = i - 1;
 
-			while (w > limit_minus_buttons && max_drawn_tab > offset) {
+			while (w > limit_minus_buttons && max_drawn_tab > first_scrolled_tab) {
 				tabs.write[max_drawn_tab].ofs_cache = 0;
 
 				if (!tabs[max_drawn_tab].hidden) {
@@ -1622,7 +1669,7 @@ void TabBar::_update_cache(bool p_update_hover) {
 	missing_right = max_drawn_tab < tabs.size() - 1;
 	buttons_visible = offset > 0 || missing_right;
 
-	// Leave room for the scroll button placed before the tabs.
+	// Leave room for the scroll button placed before the tabs that scroll.
 	const int start_ofs = theme_cache.scroll_buttons_split ? _get_scroll_buttons_space(offset > 0, false) : 0;
 	const int available_width = missing_right ? limit_minus_buttons : limit_at_end;
 
@@ -1640,10 +1687,13 @@ void TabBar::_update_cache(bool p_update_hover) {
 	} else if (tab_alignment == ALIGNMENT_RIGHT) {
 		w = available_width - w;
 	}
-	w += start_ofs;
+	scroll_previous_button_ofs = fixed_tab_count > 0 ? w + fixed_tabs_width : 0;
 
-	for (int i = offset; i <= max_drawn_tab; i++) {
-		if (!tabs[i].hidden) {
+	for (int i = 0; i <= max_drawn_tab; i++) {
+		if (i == first_scrolled_tab) {
+			w += start_ofs;
+		}
+		if (!tabs[i].hidden && _is_tab_drawn(i)) {
 			tabs.write[i].ofs_cache = w;
 
 			w += tabs[i].size_cache;
@@ -1653,6 +1703,39 @@ void TabBar::_update_cache(bool p_update_hover) {
 
 	if (p_update_hover) {
 		_update_hover();
+	}
+}
+
+void TabBar::_update_fixed_tabs(int p_limit) {
+	const int first_scrolled_tab = _get_first_scrolled_tab();
+
+	fixed_tab_count = 0;
+	fixed_tabs_width = 0;
+	// The last tab never needs to be fixed, since there is nothing to scroll after it.
+	while (fixed_tab_count < tabs.size() - 1 && tabs[fixed_tab_count].pinned) {
+		if (!tabs[fixed_tab_count].hidden) {
+			fixed_tabs_width += tabs[fixed_tab_count].size_cache + theme_cache.tab_separation;
+		}
+		fixed_tab_count++;
+	}
+
+	if (fixed_tab_count > 0) {
+		// Any other tab must fit next to the pinned ones, otherwise it couldn't be reached.
+		int max_scrolled_width = 0;
+		for (int i = fixed_tab_count; i < tabs.size(); i++) {
+			if (!tabs[i].hidden) {
+				max_scrolled_width = MAX(max_scrolled_width, tabs[i].size_cache);
+			}
+		}
+		if (fixed_tabs_width + max_scrolled_width + _get_scroll_buttons_space(true, true) > p_limit) {
+			fixed_tab_count = 0;
+			fixed_tabs_width = 0;
+		}
+	}
+
+	if (offset > 0) {
+		// Keep the same tab first.
+		offset = CLAMP(first_scrolled_tab - fixed_tab_count, 0, tabs.size() - 1 - fixed_tab_count);
 	}
 }
 
@@ -1693,15 +1776,16 @@ Size2 TabBar::get_desired_size() const {
 
 	// If buttons are needed, recompute against the reduced limit.
 	if (overflowed) {
-		w = 0;
-		int next_w = 0;
-		for (int i = offset; i < tabs.size(); i++) {
+		const int first_scrolled_tab = _get_first_scrolled_tab();
+		w = fixed_tabs_width;
+		int next_w = w;
+		for (int i = first_scrolled_tab; i < tabs.size(); i++) {
 			if (tabs[i].hidden) {
 				continue;
 			}
 
 			next_w = w + tabs[i].size_cache;
-			if (i > offset) {
+			if (i > first_scrolled_tab) {
 				next_w += theme_cache.tab_separation;
 			}
 
@@ -1714,7 +1798,7 @@ Size2 TabBar::get_desired_size() const {
 
 		// If all tab after offset fit, try to add tabs before the offset as well to prevent keeping a desired size low because of offset.
 		if (next_w == w) {
-			for (int i = offset - 1; i >= 0; i--) {
+			for (int i = first_scrolled_tab - 1; i >= fixed_tab_count; i--) {
 				if (tabs[i].hidden) {
 					continue;
 				}
@@ -1913,6 +1997,10 @@ Variant TabBar::_handle_get_drag_data(const String &p_type, const Point2 &p_poin
 		return Variant();
 	}
 
+	// The button isn't clicked if the tab is dragged from it.
+	rb_pressing = false;
+	cb_pressing = false;
+
 	HBoxContainer *drag_preview = memnew(HBoxContainer);
 	drag_preview->add_theme_constant_override(SNAME("separation"), theme_cache.h_separation);
 
@@ -1945,6 +2033,7 @@ Variant TabBar::_handle_get_drag_data(const String &p_type, const Point2 &p_poin
 	drag_data["type"] = "tab";
 	drag_data["tab_type"] = p_type;
 	drag_data["tab_index"] = tab_over;
+	drag_data["tab_pinned"] = tabs[tab_over].pinned;
 	drag_data["from_path"] = get_path();
 
 	return drag_data;
@@ -1974,6 +2063,23 @@ bool TabBar::_handle_can_drop_data(const String &p_type, const Point2 &p_point, 
 	return false;
 }
 
+Point2 TabBar::_clamp_drop_point(const Point2 &p_point, const Dictionary &p_drag_data) const {
+	const bool pinned = p_drag_data.get("tab_pinned", false);
+	const int pinned_count = clamp_index_to_pinned_tabs(0, false);
+	if (tabs.is_empty() || (!pinned && pinned_count == 0)) {
+		return p_point;
+	}
+
+	// Get the edge between the pinned tabs and the others.
+	const int first_unpinned_tab = MAX(pinned_count, _get_first_scrolled_tab());
+	const bool rtl = is_layout_rtl();
+	const bool all_pinned = first_unpinned_tab > max_drawn_tab;
+	const Rect2 rect = get_tab_rect(MIN(first_unpinned_tab, max_drawn_tab));
+	const real_t edge = all_pinned != rtl ? rect.get_end().x : rect.position.x;
+
+	return Point2(pinned != rtl ? MIN(p_point.x, edge) : MAX(p_point.x, edge), p_point.y);
+}
+
 void TabBar::_handle_drop_data(const String &p_type, const Point2 &p_point, const Variant &p_data, const Callable &p_move_tab_callback, const Callable &p_move_tab_from_other_callback) {
 	Dictionary d = p_data;
 	if (d.get("type", "").operator String() != "tab") {
@@ -1983,7 +2089,9 @@ void TabBar::_handle_drop_data(const String &p_type, const Point2 &p_point, cons
 	const String tab_type = d.get("tab_type", "");
 	if (tab_type == p_type) {
 		int tab_from_id = d["tab_index"];
-		int hover_now = (p_point == Vector2(Math::INF, Math::INF)) ? current : get_closest_tab_idx_to_point(p_point);
+		const bool tab_pinned = d.get("tab_pinned", false);
+		const Point2 drop_point = _clamp_drop_point(p_point, d);
+		int hover_now = (p_point == Vector2(Math::INF, Math::INF)) ? current : get_closest_tab_idx_to_point(drop_point);
 		NodePath from_path = d["from_path"];
 		NodePath to_path = get_path();
 
@@ -1995,7 +2103,7 @@ void TabBar::_handle_drop_data(const String &p_type, const Point2 &p_point, cons
 			// Drop the new tab to the left or right depending on where the target tab is being hovered.
 			if (hover_now != -1) {
 				Rect2 tab_rect = get_tab_rect(hover_now);
-				if (is_layout_rtl() ^ (p_point.x <= tab_rect.position.x + tab_rect.size.width / 2)) {
+				if (is_layout_rtl() ^ (drop_point.x <= tab_rect.position.x + tab_rect.size.width / 2)) {
 					if (hover_now > tab_from_id) {
 						hover_now -= 1;
 					}
@@ -2004,9 +2112,10 @@ void TabBar::_handle_drop_data(const String &p_type, const Point2 &p_point, cons
 				}
 			} else {
 				int x = tabs.is_empty() ? 0 : get_tab_rect(0).position.x;
-				hover_now = is_layout_rtl() ^ (p_point.x < x) ? 0 : get_tab_count() - 1;
+				hover_now = is_layout_rtl() ^ (drop_point.x < x) ? 0 : get_tab_count() - 1;
 			}
 
+			hover_now = clamp_index_to_pinned_tabs(hover_now, tab_pinned, tab_from_id);
 			p_move_tab_callback.call(tab_from_id, hover_now);
 			if (!is_tab_disabled(hover_now)) {
 				emit_signal(SNAME("active_tab_rearranged"), hover_now);
@@ -2026,13 +2135,14 @@ void TabBar::_handle_drop_data(const String &p_type, const Point2 &p_point, cons
 				// Drop the new tab to the left or right depending on where the target tab is being hovered.
 				if (hover_now != -1) {
 					Rect2 tab_rect = get_tab_rect(hover_now);
-					if (is_layout_rtl() ^ (p_point.x > tab_rect.position.x + tab_rect.size.width / 2)) {
+					if (is_layout_rtl() ^ (drop_point.x > tab_rect.position.x + tab_rect.size.width / 2)) {
 						hover_now += 1;
 					}
 				} else {
-					hover_now = tabs.is_empty() || (is_layout_rtl() ^ (p_point.x < get_tab_rect(0).position.x)) ? 0 : get_tab_count();
+					hover_now = tabs.is_empty() || (is_layout_rtl() ^ (drop_point.x < get_tab_rect(0).position.x)) ? 0 : get_tab_count();
 				}
 
+				hover_now = clamp_index_to_pinned_tabs(hover_now, tab_pinned);
 				p_move_tab_from_other_callback.call(from_tabs, tab_from_id, hover_now);
 			}
 		}
@@ -2090,8 +2200,8 @@ int TabBar::get_tab_idx_at_point(const Point2 &p_point) const {
 
 	int hover_now = -1;
 
-	for (int i = offset; i <= max_drawn_tab; i++) {
-		if (!tabs[i].hidden) {
+	for (int i = 0; i <= max_drawn_tab; i++) {
+		if (!tabs[i].hidden && _is_tab_drawn(i)) {
 			Rect2 rect = get_tab_rect(i);
 			if (rect.has_point(p_point)) {
 				hover_now = i;
@@ -2112,8 +2222,8 @@ int TabBar::get_closest_tab_idx_to_point(const Point2 &p_point) const {
 
 	// Search along the x-axis since the TabBar is horizontal.
 	if (closest_tab == -1) {
-		for (int i = offset; i <= max_drawn_tab; i++) {
-			if (!tabs[i].hidden) {
+		for (int i = 0; i <= max_drawn_tab; i++) {
+			if (!tabs[i].hidden && _is_tab_drawn(i)) {
 				float center = get_tab_rect(i).get_center().x;
 				float distance = Math::abs(center - p_point.x);
 				if (distance < closest_distance) {
@@ -2308,13 +2418,14 @@ void TabBar::_ensure_no_over_offset() {
 		return;
 	}
 
-	int limit_with_buttons = get_size().width - _get_scroll_buttons_space(true, missing_right);
-	int limit_with_no_button = get_size().width;
+	const int first_scrolled_tab = _get_first_scrolled_tab();
+	int limit_with_no_button = get_size().width - fixed_tabs_width;
+	int limit_with_buttons = limit_with_no_button - _get_scroll_buttons_space(true, missing_right);
 	int offset_with_buttons = offset;
 	int offset_with_no_button = offset;
 
-	int total_w = tabs[max_drawn_tab].ofs_cache + tabs[max_drawn_tab].size_cache - tabs[offset].ofs_cache;
-	for (int i = offset - 1; i >= 0; i--) {
+	int total_w = tabs[max_drawn_tab].ofs_cache + tabs[max_drawn_tab].size_cache - tabs[first_scrolled_tab].ofs_cache;
+	for (int i = first_scrolled_tab - 1; i >= fixed_tab_count; i--) {
 		if (!tabs[i].hidden) {
 			total_w += tabs[i].size_cache;
 		}
@@ -2357,21 +2468,22 @@ void TabBar::ensure_tab_visible(int p_idx) {
 	}
 	ERR_FAIL_INDEX(p_idx, tabs.size());
 
-	if (tabs[p_idx].hidden || (p_idx >= offset && p_idx <= max_drawn_tab)) {
+	if (tabs[p_idx].hidden || _is_tab_drawn(p_idx)) {
 		return;
 	}
 
-	if (p_idx < offset) {
-		offset = p_idx;
+	const int first_scrolled_tab = _get_first_scrolled_tab();
+	if (p_idx < first_scrolled_tab) {
+		offset = p_idx - fixed_tab_count;
 		_update_cache();
 		queue_redraw();
 
 		return;
 	}
 
-	int limit_minus_buttons = get_size().width - _get_scroll_buttons_space(true, p_idx < tabs.size() - 1);
+	int limit_minus_buttons = get_size().width - fixed_tabs_width - _get_scroll_buttons_space(true, p_idx < tabs.size() - 1);
 
-	int total_w = tabs[max_drawn_tab].ofs_cache - tabs[offset].ofs_cache;
+	int total_w = tabs[max_drawn_tab].ofs_cache - tabs[first_scrolled_tab].ofs_cache;
 	for (int i = max_drawn_tab; i <= p_idx; i++) {
 		if (tabs[i].hidden) {
 			continue;
@@ -2382,7 +2494,7 @@ void TabBar::ensure_tab_visible(int p_idx) {
 
 	int prev_offset = offset;
 
-	for (int i = offset; i < p_idx; i++) {
+	for (int i = first_scrolled_tab; i < p_idx; i++) {
 		if (tabs[i].hidden) {
 			continue;
 		}

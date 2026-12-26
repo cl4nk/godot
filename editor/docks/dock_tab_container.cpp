@@ -234,6 +234,11 @@ void DockTabContainer::_tab_clicked() {
 	EditorDockManager::get_singleton()->force_focus_dock(current_dock);
 }
 
+void DockTabContainer::_tab_button_pressed(int p_tab_idx) {
+	// Only pinned docks have a button.
+	EditorDockManager::get_singleton()->set_dock_pinned(get_dock(p_tab_idx), false);
+}
+
 void DockTabContainer::_notification(int p_what) {
 	if (p_what == NOTIFICATION_POSTINITIALIZE) {
 		connect("pre_popup_pressed", callable_mp(this, &DockTabContainer::_pre_popup).bind(Size2i()));
@@ -312,7 +317,8 @@ void DockTabContainer::set_dock_context_popup(DockContextPopup *p_popup) {
 
 void DockTabContainer::move_dock_index(EditorDock *p_dock, int p_to_index, bool p_set_current) {
 	set_block_signals(true);
-	int target_index = CLAMP(p_to_index, 0, get_tab_count() - 1);
+	int target_index = get_tab_bar()->clamp_index_to_pinned_tabs(p_to_index, p_dock->is_pinned(), get_tab_idx_from_control(p_dock));
+	target_index = CLAMP(target_index, 0, get_tab_count() - 1);
 	move_child(p_dock, get_dock(target_index)->get_index(false));
 
 	if (p_set_current && !p_dock->is_visible_in_tree()) {
@@ -368,6 +374,7 @@ DockTabContainer::DockTabContainer(int p_slot) {
 	get_tab_bar()->set_switch_on_release(true);
 	get_tab_bar()->connect("tab_rmb_clicked", callable_mp(this, &DockTabContainer::_tab_rmb_clicked));
 	get_tab_bar()->connect("tab_clicked", callable_mp(this, &DockTabContainer::_tab_clicked).unbind(1));
+	get_tab_bar()->connect("tab_button_pressed", callable_mp(this, &DockTabContainer::_tab_button_pressed));
 }
 
 Rect2 SideDockTabContainer::get_floating_dock_rect(EditorDock *p_dock) {
