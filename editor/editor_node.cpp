@@ -9453,7 +9453,7 @@ EditorNode::EditorNode() {
 	main_vbox->add_child(taskbar_space);
 	taskbar = memnew(EditorTaskbar);
 	taskbar_space->add_child(taskbar);
-	taskbar_space->connect(SceneStringName(resized), callable_mp(taskbar, &EditorTaskbar::update_panel));
+	taskbar_space->connect(SceneStringName(item_rect_changed), callable_mp(taskbar, &EditorTaskbar::update_panel));
 	editor_dock_manager->register_dock_slot(taskbar);
 
 	log = memnew(EditorLog);

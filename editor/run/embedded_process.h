@@ -101,6 +101,7 @@ class EmbeddedProcess : public EmbeddedProcessBase {
 	const int embedding_timeout = 45000;
 
 	Rect2i last_global_rect;
+	bool last_can_show_process = false;
 
 	void _try_embed_process();
 	void _update_embedded_process();
@@ -109,6 +110,7 @@ class EmbeddedProcess : public EmbeddedProcessBase {
 	void _check_mouse_over();
 	void _check_focused_process_id();
 	bool _is_embedded_process_updatable();
+	bool _can_show_process() const;
 	Window *_get_current_modal_window();
 
 protected:

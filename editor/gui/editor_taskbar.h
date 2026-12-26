@@ -87,6 +87,7 @@ public:
 	void load_layout_from_config(Ref<ConfigFile> p_config_file, const String &p_section);
 
 	void update_panel();
+	bool is_covering(const Control *p_control) const;
 
 	ProgressIndicator *get_progress_indicator() const { return progress_indicator; }
 

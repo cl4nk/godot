@@ -34,7 +34,9 @@
 #include "core/input/input.h"
 #include "core/object/callable_mp.h"
 #include "core/os/os.h"
+#include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
+#include "editor/gui/editor_taskbar.h"
 #include "scene/main/timer.h"
 #include "scene/main/window.h"
 #include "scene/resources/style_box_flat.h"
@@ -241,7 +243,7 @@ void EmbeddedProcess::request_close() {
 }
 
 void EmbeddedProcess::_try_embed_process() {
-	bool is_visible = is_visible_in_tree();
+	bool is_visible = _can_show_process();
 	Error err = DisplayServer::get_singleton()->embed_process(window->get_window_id(), current_process_id, get_screen_embedded_window_rect(), is_visible, is_visible && application_has_focus && embedding_grab_focus);
 	if (err == OK) {
 		embedding_completed = true;
@@ -267,6 +269,11 @@ bool EmbeddedProcess::_is_embedded_process_updatable() {
 	return window && current_process_id != 0 && embedding_completed;
 }
 
+bool EmbeddedProcess::_can_show_process() const {
+	// The process has its own window, which would be displayed over the docks opened from the taskbar.
+	return is_visible_in_tree() && !EditorNode::get_taskbar()->is_covering(this);
+}
+
 void EmbeddedProcess::queue_update_embedded_process() {
 	updated_embedded_process_queued = true;
 }
@@ -280,8 +287,10 @@ void EmbeddedProcess::_timer_update_embedded_process_timeout() {
 		// NOTIFICATION_RESIZED and NOTIFICATION_WM_POSITION_CHANGED are not enough to detect
 		// resized parent to siblings controls that can affect global position.
 		Rect2i new_global_rect = get_global_rect();
-		if (last_global_rect != new_global_rect) {
+		bool new_can_show_process = _can_show_process();
+		if (last_global_rect != new_global_rect || last_can_show_process != new_can_show_process) {
 			last_global_rect = new_global_rect;
+			last_can_show_process = new_can_show_process;
 			queue_update_embedded_process();
 		}
 	}
@@ -301,7 +310,7 @@ void EmbeddedProcess::_update_embedded_process() {
 		last_updated_embedded_process_focused = focus;
 	}
 
-	DisplayServer::get_singleton()->embed_process(window->get_window_id(), current_process_id, get_screen_embedded_window_rect(), is_visible_in_tree(), must_grab_focus);
+	DisplayServer::get_singleton()->embed_process(window->get_window_id(), current_process_id, get_screen_embedded_window_rect(), _can_show_process(), must_grab_focus);
 }
 
 void EmbeddedProcess::_timer_embedding_timeout() {
@@ -338,7 +347,7 @@ void EmbeddedProcess::_check_mouse_over() {
 	// This method checks if the mouse is over the embedded process while the current application is focused.
 	// The goal is to give focus to the embedded process as soon as the mouse hovers over it,
 	// allowing the user to interact with it immediately without needing to click first.
-	if (!embedding_completed || !application_has_focus || !window || has_focus() || !is_visible_in_tree() || !window->has_focus() || Input::get_singleton()->is_mouse_button_pressed(MouseButton::LEFT) || Input::get_singleton()->is_mouse_button_pressed(MouseButton::RIGHT)) {
+	if (!embedding_completed || !application_has_focus || !window || has_focus() || !_can_show_process() || !window->has_focus() || Input::get_singleton()->is_mouse_button_pressed(MouseButton::LEFT) || Input::get_singleton()->is_mouse_button_pressed(MouseButton::RIGHT)) {
 		return;
 	}
 

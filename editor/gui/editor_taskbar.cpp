@@ -210,6 +210,13 @@ void EditorTaskbar::update_panel() {
 	set_offset(SIDE_TOP, -bar_height - panel_rect.size.y);
 }
 
+bool EditorTaskbar::is_covering(const Control *p_control) const {
+	if (is_collapsed() || p_control->get_window() != get_window()) {
+		return false;
+	}
+	return Rect2(get_global_position() + panel_rect.position, panel_rect.size).intersects(p_control->get_global_rect());
+}
+
 EditorDock::DockLayout EditorTaskbar::get_dock_layout(const EditorDock *p_dock) const {
 	return p_dock->get_available_layouts().has_flag(EditorDock::DOCK_LAYOUT_HORIZONTAL) ? EditorDock::DOCK_LAYOUT_HORIZONTAL : EditorDock::DOCK_LAYOUT_VERTICAL;
 }
@@ -219,7 +226,7 @@ Rect2 EditorTaskbar::get_floating_dock_rect(EditorDock *p_dock) {
 		return DockTabContainer::get_default_floating_dock_rect(p_dock);
 	}
 	Rect2 rect = _get_panel_rect(p_dock);
-	rect.position += get_screen_position() - Vector2(0, rect.size.y);
+	rect.position += get_parent_control()->get_screen_position() - Vector2(0, rect.size.y);
 	return rect;
 }
 
