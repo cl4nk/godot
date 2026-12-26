@@ -412,31 +412,17 @@ Ref<PackedScene> ResourceLoaderText::_parse_node_tag(VariantParser::ResourcePars
 }
 
 void ResourceLoaderText::_count_resources() {
-	Ref<FileAccess> scan_f = FileAccess::open(f->get_path(), FileAccess::READ);
-	if (scan_f.is_null()) {
-		return;
-	}
-
-	resources_total = 0;
+	// Only count resources that contribute to progress
+	// (ext_resources are loaded asynchronously and don't count).
+	const String text = FileAccess::get_file_as_string(f->get_path());
+	resources_total = text.count("\n[sub_resource ");
 	resource_current = 0;
 
-	bool has_main_resource = false;
-	while (!scan_f->eof_reached()) {
-		String line = scan_f->get_line().strip_edges();
-
-		// Only count resources that contribute to progress
-		// (ext_resources are loaded asynchronously and don't count).
-		// Note: nodes are all parsed together as part of the main resource (PackedScene),
-		// so they only contribute 1 to the progress count, not one per node.
-		if (line.begins_with("[sub_resource ")) {
-			resources_total++;
-		} else if (line.begins_with("[resource]") || line.begins_with("[node ")) {
-			// Main resource or scene with nodes - only count once.
-			if (!has_main_resource) {
-				resources_total++;
-				has_main_resource = true;
-			}
-		}
+	// Main resource or scene with nodes - only count once.
+	// Note: nodes are all parsed together as part of the main resource (PackedScene),
+	// so they only contribute 1 to the progress count, not one per node.
+	if (text.contains("\n[resource]") || text.contains("\n[node ")) {
+		resources_total++;
 	}
 }
 
