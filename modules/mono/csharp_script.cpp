@@ -2113,6 +2113,7 @@ ScriptLanguage *CSharpInstance::get_language() {
 
 CSharpInstance::CSharpInstance(const Ref<CSharpScript> &p_script) :
 		script(p_script) {
+	script->_ensure_trampolines();
 }
 
 CSharpInstance::~CSharpInstance() {
@@ -2442,17 +2443,32 @@ void GD_CLR_STDCALL CSharpScript::_try_add_raise_signal_tramp(CSharpScript *p_sc
 	}
 }
 
-// Extract information about the script using the mono class.
-void CSharpScript::update_script_class_info(Ref<CSharpScript> p_script) {
-	p_script->static_method_trampolines.clear();
-	p_script->method_trampolines.clear();
-	p_script->property_trampolines.clear();
-	p_script->raise_signal_trampolines.clear();
+void CSharpScript::_update_trampolines() {
+	static_method_trampolines.clear();
+	method_trampolines.clear();
+	property_trampolines.clear();
+	raise_signal_trampolines.clear();
 
 	GDMonoCache::managed_callbacks.ScriptManagerBridge_UpdateScriptTrampolines(
-			p_script.ptr(), &p_script->should_fallback_to_legacy_trampolines,
+			this, &should_fallback_to_legacy_trampolines,
 			&_try_add_method_tramp, &_try_add_property_tramp, &_try_add_raise_signal_tramp);
 
+	trampolines_outdated.clear();
+}
+
+void CSharpScript::_ensure_trampolines() {
+	if (likely(!trampolines_outdated.is_set())) {
+		return;
+	}
+
+	MutexLock lock(CSharpLanguage::get_singleton()->script_instances_mutex);
+	if (trampolines_outdated.is_set()) {
+		_update_trampolines();
+	}
+}
+
+// Extract information about the script using the mono class.
+void CSharpScript::update_script_class_info(Ref<CSharpScript> p_script) {
 	TypeInfo type_info;
 
 	// TODO: Use GDExtension godot_dictionary
@@ -2469,6 +2485,12 @@ void CSharpScript::update_script_class_info(Ref<CSharpScript> p_script) {
 			&methods_array, &rpc_functions_dict, &signals_dict, &base_script);
 
 	p_script->type_info = type_info;
+
+	// Compiling the trampolines is slow, and most scripts that aren't tools are never instantiated in the editor.
+	p_script->trampolines_outdated.set();
+	if (type_info.is_tool || ScriptServer::is_scripting_enabled() || !p_script->instances.is_empty()) {
+		p_script->_update_trampolines();
+	}
 
 	p_script->rpc_config.clear();
 	p_script->rpc_config = rpc_functions_dict;
@@ -2818,6 +2840,8 @@ bool CSharpScript::_callp_static(const CSharpScript *p_script, const StringName 
 }
 
 Variant CSharpScript::callp(const StringName &p_method, const Variant **p_args, int p_argcount, Callable::CallError &r_error) {
+	_ensure_trampolines();
+
 	Variant ret;
 	if (_callp_static(this, p_method, p_args, p_argcount, r_error, ret)) {
 		return ret;

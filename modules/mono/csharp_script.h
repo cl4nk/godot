@@ -36,6 +36,7 @@
 #include "core/doc_data.h"
 #include "core/object/script_language.h"
 #include "core/templates/rb_map.h"
+#include "core/templates/safe_refcount.h"
 #include "core/templates/self_list.h"
 
 #ifdef TOOLS_ENABLED
@@ -236,6 +237,8 @@ private:
 	/// Also includes event signals declared in inherited scripts.
 	AHashMap<SignalKey, godotsharp::RaiseSignalTrampoline> raise_signal_trampolines;
 	bool should_fallback_to_legacy_trampolines = true;
+	/// Set until the trampolines are updated, which is delayed in the editor for scripts that aren't tools.
+	SafeFlag trampolines_outdated;
 
 	bool _has_method_mapping_to_proxy_include_base(const StringName &p_name) const;
 
@@ -270,6 +273,9 @@ private:
 	static void GD_CLR_STDCALL _try_add_method_tramp(CSharpScript *p_scr, const StringName *p_name, int32_t p_argc, godotsharp::MethodTrampoline p_trampoline, bool p_is_static);
 	static void GD_CLR_STDCALL _try_add_property_tramp(CSharpScript *p_scr, const StringName *p_name, godotsharp::PropertyGetterTrampoline p_getter_trampoline, godotsharp::PropertySetterTrampoline p_setter_trampoline);
 	static void GD_CLR_STDCALL _try_add_raise_signal_tramp(CSharpScript *p_scr, const StringName *p_name, int32_t p_argc, godotsharp::RaiseSignalTrampoline p_trampoline);
+
+	void _update_trampolines();
+	void _ensure_trampolines();
 
 	// Do not use unless you know what you are doing
 	static void update_script_class_info(Ref<CSharpScript> p_script);
