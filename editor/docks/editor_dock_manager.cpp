@@ -208,7 +208,6 @@ void EditorDockManager::update_docks_menu() {
 	docks_menu->reset_size();
 
 	const Ref<Texture2D> default_icon = docks_menu->get_editor_theme_icon(SNAME("Window"));
-	const Color closed_icon_color_mod = Color(1, 1, 1, 0.5);
 
 	bool global_menu = !bool(EDITOR_GET("interface/editor/appearance/use_embedded_menu")) && NativeMenu::get_singleton()->has_feature(NativeMenu::FEATURE_GLOBAL_MENU);
 	bool dark_mode = DisplayServer::get_singleton()->is_dark_mode_supported() && DisplayServer::get_singleton()->is_dark_mode();
@@ -223,21 +222,20 @@ void EditorDockManager::update_docks_menu() {
 			continue;
 		}
 		if (dock->shortcut.is_valid()) {
-			docks_menu->add_shortcut(dock->shortcut, id);
+			docks_menu->add_check_shortcut(dock->shortcut, id);
 			docks_menu->set_item_text(id, dock->get_display_title());
+			// Only display the shortcut. DockShortcutHandler focuses the dock, while the menu would close it.
+			docks_menu->set_item_shortcut_disabled(id, true);
 		} else {
-			docks_menu->add_item(dock->get_display_title(), id);
+			docks_menu->add_check_item(dock->get_display_title(), id);
 		}
+		docks_menu->set_item_checked(id, dock->is_open);
 		docks_menu->set_item_icon_max_width(id, icon_max_width);
 
 		const Ref<Texture2D> icon = dock->get_effective_icon(icon_fetch);
 		docks_menu->set_item_icon(id, icon.is_valid() ? icon : default_icon);
-		if (!dock->is_open) {
-			docks_menu->set_item_icon_modulate(id, closed_icon_color_mod);
-			docks_menu->set_item_tooltip(id, vformat(TTR("Open the %s dock."), TTR(dock->get_display_title())));
-		} else {
-			docks_menu->set_item_tooltip(id, vformat(TTR("Focus on the %s dock."), TTR(dock->get_display_title())));
-		}
+		const String tooltip = dock->is_open ? TTR("Close the %s dock.") : TTR("Open the %s dock.");
+		docks_menu->set_item_tooltip(id, vformat(tooltip, TTR(dock->get_display_title())));
 		docks_menu_docks.push_back(dock);
 		id++;
 	}
@@ -247,12 +245,11 @@ void EditorDockManager::_docks_menu_option(int p_id) {
 	EditorDock *dock = docks_menu_docks[p_id];
 	ERR_FAIL_NULL(dock);
 	ERR_FAIL_COND_MSG(!all_docks.has(dock), vformat("Menu option for unknown dock '%s'.", dock->get_display_title()));
-	if (dock->enabled && dock->is_open) {
-		PopupMenu *parent_menu = Object::cast_to<PopupMenu>(docks_menu->get_parent());
-		ERR_FAIL_NULL(parent_menu);
-		parent_menu->hide();
+	if (dock->is_open) {
+		close_dock(dock);
+	} else {
+		force_focus_dock(dock);
 	}
-	force_focus_dock(dock);
 }
 
 void EditorDockManager::_window_close_request(WindowWrapper *p_wrapper) {
@@ -878,7 +875,7 @@ EditorDockManager::EditorDockManager() {
 	EditorNode::get_singleton()->add_child(memnew(DockShortcutHandler));
 
 	docks_menu = memnew(PopupMenu);
-	docks_menu->set_hide_on_item_selection(false);
+	docks_menu->set_hide_on_checkable_item_selection(false);
 	docks_menu->connect(SceneStringName(id_pressed), callable_mp(this, &EditorDockManager::_docks_menu_option));
 	EditorNode::get_singleton()->get_gui_base()->connect(SceneStringName(theme_changed), callable_mp(this, &EditorDockManager::update_docks_menu));
 }
