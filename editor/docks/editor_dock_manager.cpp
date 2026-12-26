@@ -679,8 +679,11 @@ void EditorDockManager::set_dock_enabled(EditorDock *p_dock, bool p_enabled) {
 
 	p_dock->enabled = p_enabled;
 	if (p_enabled) {
-		open_dock(p_dock, false);
+		if (p_dock->open_when_enabled) {
+			open_dock(p_dock, false);
+		}
 	} else {
+		p_dock->open_when_enabled = p_dock->is_open;
 		close_dock(p_dock);
 	}
 }

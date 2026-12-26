@@ -57,6 +57,12 @@ void EditorDock::_notification(int p_what) {
 			set_accessibility_name(get_display_title());
 		} break;
 
+		case NOTIFICATION_TRANSLATION_CHANGED: {
+			if (dock_number > 1) {
+				_emit_changed();
+			}
+		} break;
+
 		case NOTIFICATION_PARENTED: {
 			parent_dock_container = Object::cast_to<DockTabContainer>(get_parent());
 		} break;
@@ -200,6 +206,15 @@ void EditorDock::set_title(const String &p_title) {
 	_emit_changed();
 }
 
+void EditorDock::set_dock_number(int p_number) {
+	ERR_FAIL_COND(p_number < 1);
+	if (dock_number == p_number) {
+		return;
+	}
+	dock_number = p_number;
+	_emit_changed();
+}
+
 void EditorDock::set_global(bool p_global) {
 	if (global == p_global) {
 		return;
@@ -268,6 +283,9 @@ void EditorDock::set_default_slot(DockSlot p_slot) {
 }
 
 String EditorDock::get_display_title() const {
+	if (dock_number > 1) {
+		return vformat("%s %d", TTR(title), dock_number);
+	}
 	if (!title.is_empty()) {
 		return title;
 	}

@@ -148,6 +148,8 @@ private:
 		CONVERT_BASE_ID = 1000,
 	};
 
+	bool update_pending = false; // The dock was closed during the last update.
+
 	HashMap<String, TreeItem *> folder_map;
 	HashMap<String, Color> folder_colors;
 	Dictionary assigned_folder_colors;
@@ -319,6 +321,7 @@ private:
 	void _before_move(HashSet<String> &r_file_owners) const;
 	void _update_dependencies_after_move(const HashMap<String, String> &p_renames, const HashSet<String> &p_file_owners) const;
 	void _update_resource_paths_after_move(const HashMap<String, String> &p_renames) const;
+	void _update_other_docks_after_move(const HashMap<String, String> &p_files_renames, const HashMap<String, String> &p_folders_renames) const;
 	void _update_favorites_after_move(const HashMap<String, String> &p_files_renames, const HashMap<String, String> &p_folders_renames) const;
 	void _update_project_settings_after_move(const HashMap<String, String> &p_renames, const HashMap<String, String> &p_folders_renames);
 	String _get_unique_name(const FileOrFolder &p_entry, const String &p_at_path);
@@ -405,9 +408,20 @@ private:
 
 private:
 	inline static FileSystemDock *singleton = nullptr;
+	inline static LocalVector<FileSystemDock *> docks;
+	inline static FileSystemDock *last_used_dock = nullptr;
+
+	void _set_last_used();
+	static String _get_closest_directory(const String &p_path);
 
 public:
+	static constexpr int MAX_DOCKS = 4;
+
+	// The main dock. It handles the requests from the rest of the editor, and emits the signals about the files for all the docks.
 	static FileSystemDock *get_singleton() { return singleton; }
+	static const LocalVector<FileSystemDock *> &get_docks() { return docks; }
+	static FileSystemDock *get_last_used_dock();
+	static FileSystemDock *get_hovered_dock(); // The main dock if none is hovered.
 	static DependencyEditorOwners *get_owners_dialog() { return singleton->owners_editor; }
 
 protected:

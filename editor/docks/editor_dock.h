@@ -74,6 +74,7 @@ private:
 	friend class DockShortcutHandler;
 
 	String title;
+	int dock_number = 1;
 	String layout_key;
 	StringName icon_name;
 	Ref<Texture2D> dock_icon;
@@ -94,6 +95,7 @@ private:
 	bool closed_by_user = false;
 	bool pinned = false;
 	bool enabled = true;
+	bool open_when_enabled = true;
 	int previous_tab_index = -1;
 	WindowWrapper *dock_window = nullptr;
 	DockTabContainer *parent_dock_container = nullptr;
@@ -123,11 +125,15 @@ public:
 	void make_visible();
 	void make_floating(int p_screen = -1);
 	void close();
-	bool is_dock_open() { return is_open; }
+	bool is_dock_open() const { return is_open; }
 	bool is_pinned() const { return pinned; }
 
 	void set_title(const String &p_title);
 	String get_title() const { return title; }
+
+	// For docks that exist several times. The number is displayed after the title, starting from the second dock.
+	void set_dock_number(int p_number);
+	int get_dock_number() const { return dock_number; }
 
 	void set_layout_key(const String &p_key) { layout_key = p_key; }
 	String get_layout_key() const { return layout_key; }

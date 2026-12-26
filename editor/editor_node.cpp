@@ -7193,9 +7193,10 @@ PopupMenu *EditorNode::get_export_as_menu() {
 }
 
 void EditorNode::_dropped_files(const Vector<String> &p_files) {
-	String to_path = FileSystemDock::get_singleton()->get_folder_path_at_mouse_position();
+	const FileSystemDock *filesystem_dock = FileSystemDock::get_hovered_dock();
+	String to_path = filesystem_dock->get_folder_path_at_mouse_position();
 	if (to_path.is_empty()) {
-		to_path = FileSystemDock::get_singleton()->get_current_directory();
+		to_path = filesystem_dock->get_current_directory();
 	}
 	to_path = ProjectSettings::get_singleton()->globalize_path(to_path);
 
@@ -8004,7 +8005,9 @@ void EditorNode::_feature_profile_changed() {
 		editor_dock_manager->set_dock_enabled(GroupsDock::get_singleton(), !profile->is_feature_disabled(EditorFeatureProfile::FEATURE_GROUPS_DOCK));
 		// The Import dock is useless without the FileSystem dock. Ensure the configuration is valid.
 		bool fs_dock_disabled = profile->is_feature_disabled(EditorFeatureProfile::FEATURE_FILESYSTEM_DOCK);
-		editor_dock_manager->set_dock_enabled(FileSystemDock::get_singleton(), !fs_dock_disabled);
+		for (FileSystemDock *filesystem_dock : FileSystemDock::get_docks()) {
+			editor_dock_manager->set_dock_enabled(filesystem_dock, !fs_dock_disabled);
+		}
 		editor_dock_manager->set_dock_enabled(ImportDock::get_singleton(), !fs_dock_disabled && !profile->is_feature_disabled(EditorFeatureProfile::FEATURE_IMPORT_DOCK));
 		editor_dock_manager->set_dock_enabled(history_dock, !profile->is_feature_disabled(EditorFeatureProfile::FEATURE_HISTORY_DOCK));
 
@@ -8020,7 +8023,9 @@ void EditorNode::_feature_profile_changed() {
 		editor_dock_manager->set_dock_enabled(ImportDock::get_singleton(), true);
 		editor_dock_manager->set_dock_enabled(SignalsDock::get_singleton(), true);
 		editor_dock_manager->set_dock_enabled(GroupsDock::get_singleton(), true);
-		editor_dock_manager->set_dock_enabled(FileSystemDock::get_singleton(), true);
+		for (FileSystemDock *filesystem_dock : FileSystemDock::get_docks()) {
+			editor_dock_manager->set_dock_enabled(filesystem_dock, true);
+		}
 		editor_dock_manager->set_dock_enabled(history_dock, true);
 		editor_dock_manager->set_dock_enabled(Node3DEditor::get_singleton(), true);
 		editor_dock_manager->set_dock_enabled(ScriptEditor::get_singleton(), true);
@@ -8518,6 +8523,20 @@ HashMap<String, Variant> EditorNode::get_initial_settings() {
 	settings["rendering/rendering_device/driver.windows"] = "d3d12";
 	settings["rendering/lights_and_shadows/multi_bounce_occlusion/enabled"] = true;
 	return settings;
+}
+
+// Only the first dock is open by default.
+template <typename T>
+static String _get_default_layout_keys(const LocalVector<T *> &p_docks, Array &r_closed_docks) {
+	PackedStringArray keys;
+	for (const T *dock : p_docks) {
+		const String key = dock->get_effective_layout_key();
+		keys.push_back(key);
+		if (dock->get_dock_number() > 1) {
+			r_closed_docks.push_back(key);
+		}
+	}
+	return String(",").join(keys);
 }
 
 EditorNode::EditorNode() {
@@ -9388,12 +9407,17 @@ EditorNode::EditorNode() {
 	memnew(ImportDock);
 	editor_dock_manager->add_dock(ImportDock::get_singleton());
 
-	FileSystemDock *filesystem_dock = memnew(FileSystemDock);
-	filesystem_dock->connect("inherit", callable_mp(this, &EditorNode::_inherit_request));
-	filesystem_dock->connect("instantiate", callable_mp(this, &EditorNode::_instantiate_request));
-	filesystem_dock->connect("display_mode_changed", callable_mp(this, &EditorNode::_save_editor_layout));
-	get_project_settings()->connect_filesystem_dock_signals(filesystem_dock);
-	editor_dock_manager->add_dock(filesystem_dock);
+	for (int i = 0; i < FileSystemDock::MAX_DOCKS; i++) {
+		FileSystemDock *filesystem_dock = memnew(FileSystemDock);
+		filesystem_dock->connect("display_mode_changed", callable_mp(this, &EditorNode::_save_editor_layout));
+		editor_dock_manager->add_dock(filesystem_dock);
+		if (filesystem_dock != FileSystemDock::get_singleton()) {
+			filesystem_dock->close();
+		}
+	}
+	FileSystemDock::get_singleton()->connect("inherit", callable_mp(this, &EditorNode::_inherit_request));
+	FileSystemDock::get_singleton()->connect("instantiate", callable_mp(this, &EditorNode::_instantiate_request));
+	get_project_settings()->connect_filesystem_dock_signals(FileSystemDock::get_singleton());
 
 	for (int i = 0; i < InspectorDock::MAX_DOCKS; i++) {
 		InspectorDock *inspector_dock = memnew(InspectorDock(editor_data));
@@ -9820,6 +9844,7 @@ EditorNode::EditorNode() {
 
 	default_layout.instantiate();
 	const String docks_section = "docks";
+	Array closed_docks;
 	{
 		const String scene_key = SceneTreeDock::get_singleton()->get_effective_layout_key();
 		const String import_key = ImportDock::get_singleton()->get_effective_layout_key();
@@ -9827,29 +9852,19 @@ EditorNode::EditorNode() {
 		default_layout->set_value(docks_section, DockTabContainer::get_config_key(EditorDock::DOCK_SLOT_LEFT_UR) + "_selected_tab_idx", 0);
 	}
 	{
-		const String filesystem_key = filesystem_dock->get_effective_layout_key();
+		const String filesystem_keys = _get_default_layout_keys(FileSystemDock::get_docks(), closed_docks);
 		const String history_key = history_dock->get_effective_layout_key();
-		default_layout->set_value(docks_section, DockTabContainer::get_config_key(EditorDock::DOCK_SLOT_LEFT_BR), vformat("%s,%s", filesystem_key, history_key));
+		default_layout->set_value(docks_section, DockTabContainer::get_config_key(EditorDock::DOCK_SLOT_LEFT_BR), vformat("%s,%s", filesystem_keys, history_key));
 		default_layout->set_value(docks_section, DockTabContainer::get_config_key(EditorDock::DOCK_SLOT_LEFT_BR) + "_selected_tab_idx", 0);
 	}
 	{
-		String inspector_keys;
-		Array closed_docks;
-		for (const InspectorDock *inspector_dock : InspectorDock::get_docks()) {
-			const String inspector_key = inspector_dock->get_effective_layout_key();
-			if (inspector_dock == InspectorDock::get_singleton()) {
-				inspector_keys = inspector_key;
-			} else {
-				inspector_keys += "," + inspector_key;
-				closed_docks.push_back(inspector_key);
-			}
-		}
+		const String inspector_keys = _get_default_layout_keys(InspectorDock::get_docks(), closed_docks);
 		const String signals_key = SignalsDock::get_singleton()->get_effective_layout_key();
 		const String groups_key = GroupsDock::get_singleton()->get_effective_layout_key();
 		default_layout->set_value(docks_section, DockTabContainer::get_config_key(EditorDock::DOCK_SLOT_RIGHT_UL), vformat("%s,%s,%s", inspector_keys, signals_key, groups_key));
-		default_layout->set_value(docks_section, "dock_closed", closed_docks);
 		default_layout->set_value(docks_section, DockTabContainer::get_config_key(EditorDock::DOCK_SLOT_RIGHT_UL) + "_selected_tab_idx", 0);
 	}
+	default_layout->set_value(docks_section, "dock_closed", closed_docks);
 	{
 		const String _2d_key = CanvasItemEditor::get_singleton()->get_effective_layout_key();
 		const String _3d_key = Node3DEditor::get_singleton()->get_effective_layout_key();

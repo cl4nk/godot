@@ -630,7 +630,7 @@ void ScenePaint2DEditor::_update_scene_picker(int p_mode, Control *p_control) {
 	PickMode pick_mode = (PickMode)p_mode;
 	switch (pick_mode) {
 		case PICK_FILE_SYSTEM: {
-			node_2d = _get_scene_from_path(FileSystemDock::get_singleton()->get_current_path());
+			node_2d = _get_scene_from_path(FileSystemDock::get_last_used_dock()->get_current_path());
 		} break;
 		case PICK_SCENE_TREE: {
 			node_2d = Object::cast_to<Node2D>(SceneTreeDock::get_singleton()->get_tree_editor()->get_selected());
@@ -1008,8 +1008,10 @@ void ScenePaint2DEditorPlugin::_notification(int p_what) {
 			CanvasItemEditor::get_singleton()->connect("canvas_item_tool_changed", callable_mp(this, &ScenePaint2DEditorPlugin::_canvas_item_tool_changed));
 			CanvasItemEditor::get_singleton()->connect("snap_changed", callable_mp(scene_paint_2d_editor, &ScenePaint2DEditor::_grid_step_changed));
 			CanvasItemEditor::get_singleton()->connect("grid_visibility_changed", callable_mp(scene_paint_2d_editor, &ScenePaint2DEditor::_grid_toggled));
-			FileSystemDock::get_singleton()->get_tree_control()->connect(SceneStringName(gui_input), callable_mp(scene_paint_2d_editor, &ScenePaint2DEditor::_file_system_input));
-			FileSystemDock::get_singleton()->get_list_control()->connect(SceneStringName(gui_input), callable_mp(scene_paint_2d_editor, &ScenePaint2DEditor::_file_system_input));
+			for (FileSystemDock *filesystem_dock : FileSystemDock::get_docks()) {
+				filesystem_dock->get_tree_control()->connect(SceneStringName(gui_input), callable_mp(scene_paint_2d_editor, &ScenePaint2DEditor::_file_system_input));
+				filesystem_dock->get_list_control()->connect(SceneStringName(gui_input), callable_mp(scene_paint_2d_editor, &ScenePaint2DEditor::_file_system_input));
+			}
 			SceneTreeDock::get_singleton()->get_tree_editor()->get_scene_tree()->connect(SceneStringName(gui_input), callable_mp(scene_paint_2d_editor, &ScenePaint2DEditor::_scene_tree_input));
 			EditorNode::get_singleton()->connect("scene_changed", callable_mp(scene_paint_2d_editor, &ScenePaint2DEditor::_scene_changed));
 			scene_paint_2d_editor->viewport = CanvasItemEditor::get_singleton()->get_viewport_control();

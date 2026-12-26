@@ -472,10 +472,6 @@ void InspectorDock::_notification(int p_what) {
 		case NOTIFICATION_TRANSLATION_CHANGED: {
 			backward_button->set_tooltip_text(TTR("Go to previous edited object in history.") + "\n" + TTR("Right-click to show history of edited objects."));
 
-			if (this != singleton) {
-				set_title(vformat("%s %d", TTR("Inspector"), docks.find(this) + 1));
-			}
-
 			_update_object(_get_current_object());
 			[[fallthrough]];
 		}
@@ -1039,9 +1035,12 @@ void InspectorDock::shortcut_input(const Ref<InputEvent> &p_event) {
 
 InspectorDock::InspectorDock(EditorData &p_editor_data) {
 	docks.push_back(this);
+	set_title(TTRC("Inspector"));
+	set_dock_number(docks.size());
 	if (!singleton) {
 		singleton = this;
-		set_name(TTRC("Inspector"));
+		set_name("Inspector");
+		set_layout_key("Inspector");
 		set_dock_shortcut(ED_SHORTCUT_AND_COMMAND("docks/open_inspector", TTRC("Open Inspector Dock")));
 	} else {
 		set_name("Inspector" + itos(docks.size()));

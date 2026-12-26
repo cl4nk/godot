@@ -251,8 +251,9 @@ void FileSystemDock::_create_tree(TreeItem *p_parent, EditorFileSystemDirectory 
 	}
 
 	// Set custom folder color (if applicable).
-	bool has_custom_color = assigned_folder_colors.has(lpath);
-	Color custom_color = has_custom_color ? folder_colors[assigned_folder_colors[lpath]] : Color();
+	const Dictionary &assigned_colors = singleton->assigned_folder_colors;
+	bool has_custom_color = assigned_colors.has(lpath);
+	Color custom_color = has_custom_color ? singleton->folder_colors[assigned_colors[lpath]] : Color();
 	Ref<DirAccess> da = DirAccess::create(DirAccess::ACCESS_RESOURCES);
 
 	if (has_custom_color) {
@@ -263,7 +264,7 @@ void FileSystemDock::_create_tree(TreeItem *p_parent, EditorFileSystemDirectory 
 		if (parent) {
 			Color parent_bg_color = parent->get_custom_bg_color(0);
 			if (parent_bg_color != Color()) {
-				bool parent_has_custom_color = assigned_folder_colors.has(parent->get_metadata(0));
+				bool parent_has_custom_color = assigned_colors.has(parent->get_metadata(0));
 				subdirectory_item->set_custom_bg_color(0, parent_has_custom_color ? parent_bg_color.darkened(ITEM_BG_DARK_SCALE) : parent_bg_color);
 				subdirectory_item->set_icon_modulate(0, parent->get_icon_modulate(0));
 			} else {
@@ -374,7 +375,8 @@ Vector<String> FileSystemDock::get_uncollapsed_paths() const {
 			while (!queue.is_empty()) {
 				TreeItem *ti = queue.back()->get();
 				queue.pop_back();
-				if (!ti->is_collapsed() && ti->get_child_count() > 0) {
+				// The root is empty until the first scan.
+				if (!ti->is_collapsed() && (ti->get_child_count() > 0 || ti == res_subtree)) {
 					Variant path = ti->get_metadata(0);
 					if (path) {
 						uncollapsed_paths.push_back(path);
@@ -391,6 +393,9 @@ Vector<String> FileSystemDock::get_uncollapsed_paths() const {
 
 void FileSystemDock::_update_tree(const Vector<String> &p_uncollapsed_paths, bool p_uncollapse_root, bool p_scroll_to_selected, const Vector<String> &p_override_selection) {
 	const Vector<String> previous_selection = p_override_selection.is_empty() ? _tree_get_selected(false) : p_override_selection;
+
+	// Show the files the first time a closed dock is opened.
+	const bool uncollapse_root = p_uncollapse_root || (!tree->get_root() && !is_dock_open());
 
 	// Recreate the tree.
 	tree->clear();
@@ -477,7 +482,7 @@ void FileSystemDock::_update_tree(const Vector<String> &p_uncollapsed_paths, boo
 	}
 
 	Vector<String> uncollapsed_paths = p_uncollapsed_paths;
-	if (p_uncollapse_root && !uncollapsed_paths.has("res://")) {
+	if (uncollapse_root && !uncollapsed_paths.has("res://")) {
 		uncollapsed_paths.push_back("res://");
 	}
 
@@ -610,6 +615,12 @@ void FileSystemDock::_notification(int p_what) {
 				_set_scanning_mode();
 			} else {
 				_update_tree(Vector<String>(), true);
+			}
+		} break;
+
+		case NOTIFICATION_VISIBILITY_CHANGED: {
+			if (update_pending && is_visible_in_tree()) {
+				update_all();
 			}
 		} break;
 
@@ -897,6 +908,7 @@ void FileSystemDock::navigate_to_path(const String &p_path) {
 	file_list_search_box->clear();
 	// Try to set the FileSystem dock visible.
 	EditorDockManager::get_singleton()->focus_dock(this);
+	_set_last_used();
 	_navigate_to_path(p_path, false, is_visible_in_tree());
 
 	import_dock_needs_update = true;
@@ -1187,11 +1199,11 @@ void FileSystemDock::_update_file_list(bool p_keep_selection, const Vector<Strin
 						reversed ? i-- : i++) {
 					String dname = efd->get_subdir(i)->get_name();
 					String dpath = directory.path_join(dname) + "/";
-					bool has_custom_color = assigned_folder_colors.has(dpath);
+					bool has_custom_color = singleton->assigned_folder_colors.has(dpath);
 
 					files->add_item(dname, folder_icon, true);
 					files->set_item_metadata(-1, dpath);
-					Color this_folder_color = has_custom_color ? folder_colors[assigned_folder_colors[dpath]] : inherited_folder_color;
+					Color this_folder_color = has_custom_color ? singleton->folder_colors[singleton->assigned_folder_colors[dpath]] : inherited_folder_color;
 					if (!editor_is_dark_icon_and_font && this_folder_color != default_folder_color) {
 						this_folder_color *= ITEM_COLOR_SCALE;
 					}
@@ -1448,6 +1460,9 @@ void FileSystemDock::_fs_changed() {
 		select_after_scan.clear();
 		import_dock_needs_update = true;
 		_update_import_dock();
+	} else if (current_path.begins_with("res://") && !FileAccess::exists(current_path) && !DirAccess::exists(current_path)) {
+		// Removed from another dock, or outside of the editor.
+		_navigate_to_path(_get_closest_directory(current_path));
 	}
 
 	set_process(false);
@@ -1619,11 +1634,11 @@ void FileSystemDock::_try_move_item(const FileOrFolder &p_item, const String &p_
 		for (int i = 0; i < file_changed_paths.size(); ++i) {
 			p_file_renames[file_changed_paths[i]] = file_changed_paths[i].replace_first(old_path, new_path);
 			print_verbose("  Remap: " + file_changed_paths[i] + " -> " + p_file_renames[file_changed_paths[i]]);
-			emit_signal(SNAME("files_moved"), file_changed_paths[i], p_file_renames[file_changed_paths[i]]);
+			singleton->emit_signal(SNAME("files_moved"), file_changed_paths[i], p_file_renames[file_changed_paths[i]]);
 		}
 		for (int i = 0; i < folder_changed_paths.size(); ++i) {
 			p_folder_renames[folder_changed_paths[i]] = folder_changed_paths[i].replace_first(old_path, new_path);
-			emit_signal(SNAME("folder_moved"), folder_changed_paths[i], p_folder_renames[folder_changed_paths[i]].substr(0, p_folder_renames[folder_changed_paths[i]].length() - 1));
+			singleton->emit_signal(SNAME("folder_moved"), folder_changed_paths[i], p_folder_renames[folder_changed_paths[i]].substr(0, p_folder_renames[folder_changed_paths[i]].length() - 1));
 		}
 	} else {
 		EditorNode::get_singleton()->add_io_error(TTR("Error moving:") + "\n" + old_path + "\n");
@@ -1763,10 +1778,11 @@ void FileSystemDock::_update_project_settings_after_move(const HashMap<String, S
 	}
 
 	// Update folder colors.
+	Dictionary &assigned_colors = singleton->assigned_folder_colors;
 	for (const KeyValue<String, String> &rename : p_folders_renames) {
-		if (assigned_folder_colors.has(rename.key)) {
-			assigned_folder_colors[rename.value] = assigned_folder_colors[rename.key];
-			assigned_folder_colors.erase(rename.key);
+		if (assigned_colors.has(rename.key)) {
+			assigned_colors[rename.value] = assigned_colors[rename.key];
+			assigned_colors.erase(rename.key);
 		}
 	}
 	ProjectSettings::get_singleton()->save();
@@ -1818,6 +1834,21 @@ void FileSystemDock::_update_favorites_after_move(const HashMap<String, String> 
 	EditorSettings::get_singleton()->set_favorite_properties(favorite_properties);
 }
 
+void FileSystemDock::_update_other_docks_after_move(const HashMap<String, String> &p_files_renames, const HashMap<String, String> &p_folders_renames) const {
+	for (FileSystemDock *dock : docks) {
+		if (dock == this) {
+			continue;
+		}
+		const String *new_path = p_files_renames.getptr(dock->current_path);
+		if (!new_path) {
+			new_path = p_folders_renames.getptr(dock->current_path);
+		}
+		if (new_path) {
+			dock->select_after_scan = *new_path;
+		}
+	}
+}
+
 void FileSystemDock::_make_scene_confirm() {
 	const String scene_path = make_scene_dialog->get_scene_path();
 
@@ -1834,39 +1865,41 @@ void FileSystemDock::_resource_removed(const Ref<Resource> &p_resource) {
 		EditorNode::get_editor_data().script_class_save_global_classes();
 		EditorFileSystem::get_singleton()->emit_signal(SNAME("script_classes_updated"));
 	}
-	emit_signal(SNAME("resource_removed"), p_resource);
+	singleton->emit_signal(SNAME("resource_removed"), p_resource);
+}
+
+String FileSystemDock::_get_closest_directory(const String &p_path) {
+	String path = p_path;
+	Ref<DirAccess> da = DirAccess::create(DirAccess::ACCESS_RESOURCES);
+	while (!da->dir_exists(path)) {
+		path = path.get_base_dir();
+	}
+	return path;
 }
 
 void FileSystemDock::_file_removed(const String &p_file) {
-	emit_signal(SNAME("file_removed"), p_file);
+	singleton->emit_signal(SNAME("file_removed"), p_file);
 
 	// Find the closest parent directory available, in case multiple items were deleted along the same path.
-	current_path = p_file.get_base_dir();
-	Ref<DirAccess> da = DirAccess::create(DirAccess::ACCESS_RESOURCES);
-	while (!da->dir_exists(current_path)) {
-		current_path = current_path.get_base_dir();
-	}
+	current_path = _get_closest_directory(p_file.get_base_dir());
 
 	current_path_line_edit->set_text(current_path);
 }
 
 void FileSystemDock::_folder_removed(const String &p_folder) {
-	emit_signal(SNAME("folder_removed"), p_folder);
+	singleton->emit_signal(SNAME("folder_removed"), p_folder);
 
 	// Find the closest parent directory available, in case multiple items were deleted along the same path.
-	current_path = p_folder.get_base_dir();
-	Ref<DirAccess> da = DirAccess::create(DirAccess::ACCESS_RESOURCES);
-	while (!da->dir_exists(current_path)) {
-		current_path = current_path.get_base_dir();
-	}
+	current_path = _get_closest_directory(p_folder.get_base_dir());
 
 	// Remove assigned folder color for all subfolders.
+	Dictionary &assigned_colors = singleton->assigned_folder_colors;
 	bool folder_colors_updated = false;
-	for (const Variant &E : assigned_folder_colors.get_key_list()) {
+	for (const Variant &E : assigned_colors.get_key_list()) {
 		const String &path = E;
 		// These folder paths are guaranteed to end with a "/".
 		if (path.begins_with(p_folder)) {
-			assigned_folder_colors.erase(path);
+			assigned_colors.erase(path);
 			folder_colors_updated = true;
 		}
 	}
@@ -1955,6 +1988,7 @@ void FileSystemDock::_rename_operation_confirm(bool p_from_tree) {
 	_update_dependencies_after_move(file_renames, file_owners);
 	_update_project_settings_after_move(file_renames, folder_renames);
 	_update_favorites_after_move(file_renames, folder_renames);
+	_update_other_docks_after_move(file_renames, folder_renames);
 
 	EditorSceneTabs::get_singleton()->set_current_tab(current_tab);
 
@@ -2036,7 +2070,7 @@ void FileSystemDock::_convert_dialog_action() {
 		Ref<Resource> new_resource = converted_resources.get(i);
 
 		// Notify plugins that the original resource is removed.
-		emit_signal(SNAME("file_removed"), original_resource->get_path());
+		singleton->emit_signal(SNAME("file_removed"), original_resource->get_path());
 		// Overwrite the path.
 		new_resource->set_path(original_resource->get_path(), true);
 
@@ -2121,6 +2155,7 @@ void FileSystemDock::_move_operation_confirm(const String &p_to_path, bool p_cop
 			_update_dependencies_after_move(file_renames, file_owners);
 			_update_project_settings_after_move(file_renames, folder_renames);
 			_update_favorites_after_move(file_renames, folder_renames);
+			_update_other_docks_after_move(file_renames, folder_renames);
 
 			EditorSceneTabs::get_singleton()->set_current_tab(current_tab);
 
@@ -2552,7 +2587,7 @@ void FileSystemDock::_file_option(int p_option, const Vector<String> &p_selected
 		case FILE_MENU_INHERIT: {
 			// Create a new scene inherited from the selected one.
 			if (p_selected.size() == 1) {
-				emit_signal(SNAME("inherit"), p_selected[0]);
+				singleton->emit_signal(SNAME("inherit"), p_selected[0]);
 			}
 		} break;
 
@@ -2577,7 +2612,7 @@ void FileSystemDock::_file_option(int p_option, const Vector<String> &p_selected
 				}
 			}
 			if (!paths.is_empty()) {
-				emit_signal(SNAME("instantiate"), paths);
+				singleton->emit_signal(SNAME("instantiate"), paths);
 			}
 		} break;
 
@@ -2769,6 +2804,7 @@ void FileSystemDock::_file_option(int p_option, const Vector<String> &p_selected
 		} break;
 
 		case FILE_MENU_NEW_RESOURCE: {
+			_set_last_used();
 			new_resource_dialog->popup_create(true);
 		} break;
 		case FILE_MENU_NEW_TEXTFILE: {
@@ -2874,11 +2910,7 @@ int FileSystemDock::_get_menu_option_from_key(const Ref<InputEventKey> &p_key) {
 }
 
 void FileSystemDock::_resource_created() {
-	String fpath = current_path;
-	if (!fpath.ends_with("/")) {
-		fpath = fpath.get_base_dir();
-	}
-
+	const String fpath = get_last_used_dock()->get_current_directory(); // The dialog is shared by all the docks.
 	const String type_name = new_resource_dialog->get_selected_type();
 	if (type_name == "Shader") {
 		make_shader_dialog->config(fpath.path_join("new_shader"), false, false, type_name);
@@ -3004,6 +3036,12 @@ void FileSystemDock::fix_dependencies(const String &p_for_file) {
 }
 
 void FileSystemDock::update_all() {
+	// Closed docks are updated when they are displayed again.
+	update_pending = !is_dock_open();
+	if (update_pending) {
+		return;
+	}
+
 	if (tree->is_visible()) {
 		_update_tree(get_uncollapsed_paths(), false, false);
 	}
@@ -3427,9 +3465,10 @@ void FileSystemDock::_get_drag_target_folder(String &target, bool &target_favori
 }
 
 void FileSystemDock::_update_folder_colors_setting() {
+	const Dictionary &assigned_colors = singleton->assigned_folder_colors;
 	if (!ProjectSettings::get_singleton()->has_setting("file_customization/folder_colors")) {
-		ProjectSettings::get_singleton()->set_setting("file_customization/folder_colors", assigned_folder_colors);
-	} else if (assigned_folder_colors.is_empty()) {
+		ProjectSettings::get_singleton()->set_setting("file_customization/folder_colors", assigned_colors);
+	} else if (assigned_colors.is_empty()) {
 		ProjectSettings::get_singleton()->set_setting("file_customization/folder_colors", Variant());
 	}
 	ProjectSettings::get_singleton()->save();
@@ -3459,16 +3498,18 @@ void FileSystemDock::_folder_color_index_pressed(int p_index, PopupMenu *p_menu)
 		const String &fpath = selected[i];
 
 		if (chosen_color_name) {
-			assigned_folder_colors[fpath] = chosen_color_name;
+			singleton->assigned_folder_colors[fpath] = chosen_color_name;
 		} else {
-			assigned_folder_colors.erase(fpath);
+			singleton->assigned_folder_colors.erase(fpath);
 		}
 	}
 
 	_update_folder_colors_setting();
-	update_all();
+	for (FileSystemDock *dock : docks) {
+		dock->update_all();
+	}
 
-	emit_signal(SNAME("folder_color_changed"));
+	singleton->emit_signal(SNAME("folder_color_changed"));
 }
 
 void FileSystemDock::_file_and_folders_fill_popup(PopupMenu *p_popup, const Vector<String> &p_paths, bool p_display_path_dependent_options, bool p_show_expand_options) {
@@ -3587,7 +3628,7 @@ void FileSystemDock::_file_and_folders_fill_popup(PopupMenu *p_popup, const Vect
 			folder_colors_menu->set_item_icon_modulate(0, get_theme_color(SNAME("folder_icon_color"), SNAME("FileDialog")));
 			folder_colors_menu->add_separator();
 
-			for (const KeyValue<String, Color> &E : folder_colors) {
+			for (const KeyValue<String, Color> &E : singleton->folder_colors) {
 				folder_colors_menu->add_icon_item(get_editor_theme_icon(SNAME("Folder")), E.key.capitalize());
 
 				folder_colors_menu->set_item_icon_modulate(-1, editor_is_dark_icon_and_font ? E.value : E.value * 2);
@@ -3910,6 +3951,7 @@ void FileSystemDock::_file_list_empty_clicked(const Vector2 &p_pos, MouseButton 
 }
 
 void FileSystemDock::select_file(const String &p_file) {
+	_set_last_used();
 	_navigate_to_path(p_file);
 }
 
@@ -4222,6 +4264,12 @@ void FileSystemDock::_update_import_dock() {
 
 	_update_selection_changed();
 
+	if (this != get_last_used_dock()) {
+		// Don't replace the selection of another dock when the tree is updated.
+		import_dock_needs_update = false;
+		return;
+	}
+
 	// List selected.
 	Vector<String> selected;
 	if (display_mode == DISPLAY_MODE_TREE_ONLY) {
@@ -4269,7 +4317,7 @@ void FileSystemDock::_feature_profile_changed() {
 }
 
 void FileSystemDock::_project_settings_changed() {
-	assigned_folder_colors = ProjectSettings::get_singleton()->get_setting("file_customization/folder_colors");
+	singleton->assigned_folder_colors = ProjectSettings::get_singleton()->get_setting("file_customization/folder_colors");
 
 	const String &current_main_scene_path = ResourceUID::ensure_path(GLOBAL_GET("application/run/main_scene"));
 	if (main_scene_path != current_main_scene_path) {
@@ -4315,6 +4363,23 @@ Color FileSystemDock::get_dir_icon_color(const String &p_dir_path, const Color &
 		parent_dir = parent_dir.trim_suffix("/").get_base_dir();
 	}
 	return folder_icon_color;
+}
+
+FileSystemDock *FileSystemDock::get_last_used_dock() {
+	return last_used_dock && last_used_dock->is_dock_open() ? last_used_dock : singleton;
+}
+
+FileSystemDock *FileSystemDock::get_hovered_dock() {
+	for (FileSystemDock *dock : docks) {
+		if (dock->is_visible_in_tree() && Rect2(Point2(), dock->get_size()).has_point(dock->get_local_mouse_position())) {
+			return dock;
+		}
+	}
+	return singleton;
+}
+
+void FileSystemDock::_set_last_used() {
+	last_used_dock = this;
 }
 
 const HashMap<String, Color> &FileSystemDock::get_folder_colors() const {
@@ -4389,8 +4454,14 @@ void FileSystemDock::save_layout_to_config(Ref<ConfigFile> &p_layout, const Stri
 	p_layout->set_value(p_section, "display_mode", get_display_mode());
 	p_layout->set_value(p_section, "file_sort", (int)get_file_sort());
 	p_layout->set_value(p_section, "file_list_display_mode", get_file_list_display_mode());
-	p_layout->set_value(p_section, "selected_paths", get_selected_paths());
+	Vector<String> selected_paths = get_selected_paths();
+	if (selected_paths.is_empty() && !searched_tokens.is_empty()) {
+		// The selection can be hidden by the search.
+		selected_paths.push_back(current_path);
+	}
+	p_layout->set_value(p_section, "selected_paths", selected_paths);
 	p_layout->set_value(p_section, "uncollapsed_paths", searched_tokens.is_empty() ? get_uncollapsed_paths() : uncollapsed_paths_before_search);
+	p_layout->set_value(p_section, "search", String(" ").join(searched_tokens));
 }
 
 void FileSystemDock::load_layout_from_config(const Ref<ConfigFile> &p_layout, const String &p_section) {
@@ -4417,6 +4488,11 @@ void FileSystemDock::load_layout_from_config(const Ref<ConfigFile> &p_layout, co
 	if (p_layout->has_section_key(p_section, "file_list_display_mode")) {
 		FileListDisplayMode dock_filesystem_file_list_display_mode = FileListDisplayMode(int(p_layout->get_value(p_section, "file_list_display_mode")));
 		set_file_list_display_mode(dock_filesystem_file_list_display_mode);
+	}
+
+	if (update_pending) {
+		// The layout can't be restored without the current files.
+		_update_tree();
 	}
 
 	// Restore uncollapsed state.
@@ -4482,7 +4558,7 @@ void FileSystemDock::load_layout_from_config(const Ref<ConfigFile> &p_layout, co
 			}
 
 			if (files_to_select.is_empty() && dirs_to_select.is_empty()) {
-				select_file("res://"); // No valid file to select, default to root folder.
+				_navigate_to_path("res://"); // No valid file to select, default to root folder.
 			} else {
 				TreeItem *item = tree->get_item_with_metadata("res://", 0);
 				LocalVector<TreeItem *> ti_visit = { item };
@@ -4538,11 +4614,17 @@ void FileSystemDock::load_layout_from_config(const Ref<ConfigFile> &p_layout, co
 			const String &path = dock_filesystem_selected_paths[0];
 
 			if (da->file_exists(path) || da->dir_exists(path)) {
-				select_file(path);
+				_navigate_to_path(path);
 			} else {
-				select_file("res://"); // For single-selection, default to root folder.
+				_navigate_to_path("res://"); // For single-selection, default to root folder.
 			}
 		}
+	}
+
+	const String search = p_layout->get_value(p_section, "search", "");
+	if (search != String(" ").join(searched_tokens)) {
+		tree_search_box->set_text(search);
+		_search_changed(search, tree_search_box);
 	}
 }
 
@@ -4578,14 +4660,22 @@ void FileSystemDock::_bind_methods() {
 }
 
 FileSystemDock::FileSystemDock() {
-	singleton = this;
-	set_name(TTRC("FileSystem"));
+	docks.push_back(this);
+	set_title(TTRC("FileSystem"));
+	set_dock_number(docks.size());
+	if (!singleton) {
+		singleton = this;
+		set_name("FileSystem");
+		set_layout_key("FileSystem");
+		set_dock_shortcut(ED_SHORTCUT_AND_COMMAND("docks/open_filesystem", TTRC("Open FileSystem Dock"), KeyModifierMask::ALT | Key::F));
+		ProjectSettings::get_singleton()->add_hidden_prefix("file_customization/");
+	} else {
+		set_name("FileSystem" + itos(docks.size()));
+		set_layout_key(get_name());
+	}
 	set_icon_name("Folder");
-	set_dock_shortcut(ED_SHORTCUT_AND_COMMAND("docks/open_filesystem", TTRC("Open FileSystem Dock"), KeyModifierMask::ALT | Key::F));
 	set_default_slot(EditorDock::DOCK_SLOT_LEFT_BR);
 	set_available_layouts(DOCK_LAYOUT_ALL);
-
-	ProjectSettings::get_singleton()->add_hidden_prefix("file_customization/");
 
 	// `KeyModifierMask::CMD_OR_CTRL | Key::C` conflicts with other editor shortcuts.
 	ED_SHORTCUT("filesystem_dock/copy_path", TTRC("Copy Path"), KeyModifierMask::CMD_OR_CTRL | KeyModifierMask::SHIFT | Key::C);
@@ -4614,18 +4704,20 @@ FileSystemDock::FileSystemDock() {
 	ED_SHORTCUT_OVERRIDE_ARRAY("filesystem_dock/focus_path", "macos",
 			{ int32_t(KeyModifierMask::META | Key::L), int32_t(KeyModifierMask::META | KeyModifierMask::SHIFT | Key::G) });
 
-	// Properly translating color names would require a separate HashMap, so for simplicity they are provided as comments.
-	folder_colors["red"] = Color(1.0, 0.271, 0.271); // TTR("Red")
-	folder_colors["orange"] = Color(1.0, 0.561, 0.271); // TTR("Orange")
-	folder_colors["yellow"] = Color(1.0, 0.890, 0.271); // TTR("Yellow")
-	folder_colors["green"] = Color(0.502, 1.0, 0.271); // TTR("Green")
-	folder_colors["teal"] = Color(0.271, 1.0, 0.635); // TTR("Teal")
-	folder_colors["blue"] = Color(0.271, 0.843, 1.0); // TTR("Blue")
-	folder_colors["purple"] = Color(0.502, 0.271, 1.0); // TTR("Purple")
-	folder_colors["pink"] = Color(1.0, 0.271, 0.588); // TTR("Pink")
-	folder_colors["gray"] = Color(0.616, 0.616, 0.616); // TTR("Gray")
+	if (this == singleton) {
+		// Properly translating color names would require a separate HashMap, so for simplicity they are provided as comments.
+		folder_colors["red"] = Color(1.0, 0.271, 0.271); // TTR("Red")
+		folder_colors["orange"] = Color(1.0, 0.561, 0.271); // TTR("Orange")
+		folder_colors["yellow"] = Color(1.0, 0.890, 0.271); // TTR("Yellow")
+		folder_colors["green"] = Color(0.502, 1.0, 0.271); // TTR("Green")
+		folder_colors["teal"] = Color(0.271, 1.0, 0.635); // TTR("Teal")
+		folder_colors["blue"] = Color(0.271, 0.843, 1.0); // TTR("Blue")
+		folder_colors["purple"] = Color(0.502, 0.271, 1.0); // TTR("Purple")
+		folder_colors["pink"] = Color(1.0, 0.271, 0.588); // TTR("Pink")
+		folder_colors["gray"] = Color(0.616, 0.616, 0.616); // TTR("Gray")
 
-	assigned_folder_colors = ProjectSettings::get_singleton()->get_setting("file_customization/folder_colors");
+		assigned_folder_colors = ProjectSettings::get_singleton()->get_setting("file_customization/folder_colors");
+	}
 
 	editor_is_dark_icon_and_font = EditorThemeManager::is_dark_icon_and_font();
 
@@ -4708,6 +4800,7 @@ FileSystemDock::FileSystemDock() {
 	tree->set_hide_root(true);
 	tree->set_scroll_hint_mode(Tree::SCROLL_HINT_MODE_TOP);
 	SET_DRAG_FORWARDING_GCD(tree, FileSystemDock);
+	tree->connect(SceneStringName(focus_entered), callable_mp(this, &FileSystemDock::_set_last_used));
 	tree->set_allow_reselect(true);
 	tree->set_allow_rmb_select(true);
 	tree->set_select_mode(Tree::SELECT_MULTI);
@@ -4751,6 +4844,7 @@ FileSystemDock::FileSystemDock() {
 	files->set_custom_minimum_size(Size2(0, 15 * EDSCALE));
 	files->set_v_size_flags(Control::SIZE_EXPAND_FILL);
 	SET_DRAG_FORWARDING_GCD(files, FileSystemDock);
+	files->connect(SceneStringName(focus_entered), callable_mp(this, &FileSystemDock::_set_last_used));
 	files->connect("item_clicked", callable_mp(this, &FileSystemDock::_file_list_item_clicked));
 	files->connect(SceneStringName(gui_input), callable_mp(this, &FileSystemDock::_file_list_gui_input));
 	files->connect("multi_selected", callable_mp(this, &FileSystemDock::_file_multi_selected));
@@ -4799,11 +4893,52 @@ FileSystemDock::FileSystemDock() {
 	scanning_progress->set_accessibility_name(TTRC("Filesystem Scan"));
 	scanning_vb->add_child(scanning_progress);
 
-	deps_editor = memnew(DependencyEditor);
-	add_child(deps_editor);
+	if (this == singleton) {
+		deps_editor = memnew(DependencyEditor);
+		add_child(deps_editor);
 
-	owners_editor = memnew(DependencyEditorOwners());
-	add_child(owners_editor);
+		owners_editor = memnew(DependencyEditorOwners());
+		add_child(owners_editor);
+
+		make_dir_dialog = memnew(DirectoryCreateDialog);
+		add_child(make_dir_dialog);
+
+		make_scene_dialog = memnew(SceneCreateDialog);
+		add_child(make_scene_dialog);
+		make_scene_dialog->connect(SceneStringName(confirmed), callable_mp(this, &FileSystemDock::_make_scene_confirm));
+
+		make_script_dialog = memnew(ScriptCreateDialog);
+		make_script_dialog->set_title(TTRC("Create Script"));
+		add_child(make_script_dialog);
+		make_script_dialog->connect("script_created", callable_mp(this, &FileSystemDock::_script_or_shader_created));
+
+		make_shader_dialog = memnew(ShaderCreateDialog);
+		add_child(make_shader_dialog);
+		make_shader_dialog->connect("shader_created", callable_mp(this, &FileSystemDock::_script_or_shader_created));
+		make_shader_dialog->connect("shader_include_created", callable_mp(this, &FileSystemDock::_script_or_shader_created));
+
+		new_resource_dialog = memnew(CreateDialog);
+		add_child(new_resource_dialog);
+		new_resource_dialog->set_base_type("Resource");
+		new_resource_dialog->connect("create", callable_mp(this, &FileSystemDock::_resource_created));
+
+		unrecognized_ext_dialog = memnew(AcceptDialog);
+		unrecognized_ext_dialog->set_flag(Window::FLAG_RESIZE_DISABLED, true);
+		add_child(unrecognized_ext_dialog);
+		unrecognized_ext_dialog->set_text(TTRC("This file extension is not recognized by the editor.\nIf you want to rename it anyway, use your operating system's file manager.\nAfter renaming to an unknown extension, the file won't be shown in the editor anymore.\nTo make the editor recognize this file extension, add it to one of the lists of extensions in Editor Settings > Docks > FileSystem."));
+		Button *settings_button = unrecognized_ext_dialog->add_button(TTRC("Open Editor Settings"), false, "open_editor_settings_docks_filesystem");
+		settings_button->connect("pressed", callable_mp(this, &FileSystemDock::_on_open_editor_settings_file_exts));
+	} else {
+		// Share the dialogs that don't depend on the state of the dock.
+		deps_editor = singleton->deps_editor;
+		owners_editor = singleton->owners_editor;
+		make_dir_dialog = singleton->make_dir_dialog;
+		make_scene_dialog = singleton->make_scene_dialog;
+		make_script_dialog = singleton->make_script_dialog;
+		make_shader_dialog = singleton->make_shader_dialog;
+		new_resource_dialog = singleton->new_resource_dialog;
+		unrecognized_ext_dialog = singleton->unrecognized_ext_dialog;
+	}
 
 	remove_dialog = memnew(DependencyRemoveDialog);
 	remove_dialog->connect("resource_removed", callable_mp(this, &FileSystemDock::_resource_removed));
@@ -4839,28 +4974,6 @@ FileSystemDock::FileSystemDock() {
 	overwrite_dialog_footer = memnew(Label);
 	overwrite_dialog_vb->add_child(overwrite_dialog_footer);
 
-	make_dir_dialog = memnew(DirectoryCreateDialog);
-	add_child(make_dir_dialog);
-
-	make_scene_dialog = memnew(SceneCreateDialog);
-	add_child(make_scene_dialog);
-	make_scene_dialog->connect(SceneStringName(confirmed), callable_mp(this, &FileSystemDock::_make_scene_confirm));
-
-	make_script_dialog = memnew(ScriptCreateDialog);
-	make_script_dialog->set_title(TTRC("Create Script"));
-	add_child(make_script_dialog);
-	make_script_dialog->connect("script_created", callable_mp(this, &FileSystemDock::_script_or_shader_created));
-
-	make_shader_dialog = memnew(ShaderCreateDialog);
-	add_child(make_shader_dialog);
-	make_shader_dialog->connect("shader_created", callable_mp(this, &FileSystemDock::_script_or_shader_created));
-	make_shader_dialog->connect("shader_include_created", callable_mp(this, &FileSystemDock::_script_or_shader_created));
-
-	new_resource_dialog = memnew(CreateDialog);
-	add_child(new_resource_dialog);
-	new_resource_dialog->set_base_type("Resource");
-	new_resource_dialog->connect("create", callable_mp(this, &FileSystemDock::_resource_created));
-
 	conversion_dialog = memnew(ConfirmationDialog);
 	conversion_dialog->set_flag(Window::FLAG_RESIZE_DISABLED, true);
 	add_child(conversion_dialog);
@@ -4879,13 +4992,6 @@ FileSystemDock::FileSystemDock() {
 	confirm_before_move_checkbox = memnew(CheckBox(TTRC("Don't Ask Again")));
 	confirm_before_move_checkbox->set_tooltip_text(TTRC("This dialog can be skipped by holding shift or enabled/disabled in the Editor Settings: Docks > FileSystem > Ask Before Moving Files."));
 	vb->add_child(confirm_before_move_checkbox);
-
-	unrecognized_ext_dialog = memnew(AcceptDialog);
-	unrecognized_ext_dialog->set_flag(Window::FLAG_RESIZE_DISABLED, true);
-	add_child(unrecognized_ext_dialog);
-	unrecognized_ext_dialog->set_text(TTRC("This file extension is not recognized by the editor.\nIf you want to rename it anyway, use your operating system's file manager.\nAfter renaming to an unknown extension, the file won't be shown in the editor anymore.\nTo make the editor recognize this file extension, add it to one of the lists of extensions in Editor Settings > Docks > FileSystem."));
-	Button *settings_button = unrecognized_ext_dialog->add_button(TTRC("Open Editor Settings"), false, "open_editor_settings_docks_filesystem");
-	settings_button->connect("pressed", callable_mp(this, &FileSystemDock::_on_open_editor_settings_file_exts));
 
 	uncollapsed_paths_before_search = Vector<String>();
 
@@ -4916,5 +5022,11 @@ FileSystemDock::FileSystemDock() {
 }
 
 FileSystemDock::~FileSystemDock() {
-	singleton = nullptr;
+	docks.erase(this);
+	if (last_used_dock == this) {
+		last_used_dock = nullptr;
+	}
+	if (singleton == this) {
+		singleton = nullptr;
+	}
 }
