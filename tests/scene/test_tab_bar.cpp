@@ -923,6 +923,11 @@ TEST_CASE("[SceneTree][TabBar] layout and offset") {
 		CHECK(tab_bar->get_tab_rect(0).get_end().x == tab_bar->get_size().x);
 		tab_bar->set_tab_offset(1);
 		CHECK(tab_bar->get_tab_rect(1).get_end().x == tab_bar->get_size().x - increment_width);
+
+		// The margin is added on both sides of the icons.
+		tab_bar->add_theme_constant_override("scroll_button_margin", 5);
+		MessageQueue::get_singleton()->flush();
+		CHECK(tab_bar->get_tab_rect(1).get_end().x == tab_bar->get_size().x - increment_width - 10);
 	}
 
 	SUBCASE("[TabBar] pinned tabs") {

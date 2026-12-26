@@ -450,6 +450,9 @@
 			The size of the tab text outline.
 			[b]Note:[/b] If using a font with [member FontFile.multichannel_signed_distance_field] enabled, its [member FontFile.msdf_pixel_range] must be set to at least [i]twice[/i] the value of [theme_item outline_size] for outline rendering to look correct. Otherwise, the outline may appear to be cut off earlier than intended.
 		</theme_item>
+		<theme_item name="scroll_button_margin" data_type="constant" type="int" default="0">
+			The empty space on the left and right of the icon of each scroll button.
+		</theme_item>
 		<theme_item name="scroll_buttons_split" data_type="constant" type="int" default="0">
 			If not [code]0[/code], the scroll buttons that appear when the tabs don't fit are placed on each side of the tabs, instead of together after them. Each button is only visible when there are more tabs on its side. This also applies to the tabs of a [TabContainer].
 		</theme_item>

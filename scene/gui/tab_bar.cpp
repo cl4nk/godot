@@ -52,7 +52,7 @@ Size2 TabBar::get_minimum_size() const {
 	Size2 ms;
 	Size2 combined_max = get_combined_maximum_size();
 
-	int buttons_size = get_tab_count() > 1 ? theme_cache.decrement_icon->get_width() + theme_cache.increment_icon->get_width() : 0;
+	int buttons_size = get_tab_count() > 1 ? _get_scroll_buttons_space(true, true) : 0;
 
 	if (tabs.is_empty()) {
 		return ms;
@@ -144,7 +144,7 @@ Size2 TabBar::get_minimum_size() const {
 }
 
 int TabBar::_get_scroll_button_width(bool p_next) const {
-	return (p_next != is_layout_rtl() ? theme_cache.increment_icon : theme_cache.decrement_icon)->get_width();
+	return (p_next != is_layout_rtl() ? theme_cache.increment_icon : theme_cache.decrement_icon)->get_width() + theme_cache.scroll_button_margin * 2;
 }
 
 int TabBar::_get_scroll_buttons_space(bool p_can_scroll_previous, bool p_can_scroll_next) const {
@@ -228,7 +228,7 @@ void TabBar::_draw_scroll_button(bool p_next) {
 	}
 
 	const int vofs = (rect.size.height - icon->get_height()) / 2;
-	draw_texture(icon, Point2(rect.position.x, vofs), Color(1, 1, 1, enabled ? 1.0 : 0.5));
+	draw_texture(icon, Point2(rect.position.x + theme_cache.scroll_button_margin, vofs), Color(1, 1, 1, enabled ? 1.0 : 0.5));
 }
 
 bool TabBar::_press_tab_button(const Point2 &p_pos, bool p_selecting) {
@@ -1510,7 +1510,7 @@ void TabBar::_update_cache(bool p_update_hover) {
 	}
 
 	Size2 combined_max = get_combined_maximum_size();
-	int combined_max_width = combined_max.width >= 0 ? int(combined_max.width) - theme_cache.increment_icon->get_width() - theme_cache.decrement_icon->get_width() : INT_MAX;
+	int combined_max_width = combined_max.width >= 0 ? int(combined_max.width) - _get_scroll_buttons_space(true, true) : INT_MAX;
 	int effective_max_width = max_width > 0 ? MIN(max_width, combined_max_width) : combined_max_width;
 
 	int limit = combined_max.width > 0 ? MIN(combined_max.width, get_size().width) : get_size().width;
@@ -1750,7 +1750,7 @@ Size2 TabBar::get_desired_size() const {
 		return Size2();
 	}
 
-	int buttons_size = tabs.size() > 1 ? theme_cache.decrement_icon->get_width() + theme_cache.increment_icon->get_width() : 0;
+	int buttons_size = tabs.size() > 1 ? _get_scroll_buttons_space(true, true) : 0;
 	int limit = int(combined_max.width);
 	int limit_minus_buttons = limit - buttons_size;
 
@@ -2762,6 +2762,7 @@ void TabBar::_bind_methods() {
 	BIND_THEME_ITEM(Theme::DATA_TYPE_CONSTANT, TabBar, tab_separation);
 	BIND_THEME_ITEM(Theme::DATA_TYPE_CONSTANT, TabBar, icon_max_width);
 	BIND_THEME_ITEM(Theme::DATA_TYPE_CONSTANT, TabBar, hover_switch_wait_msec);
+	BIND_THEME_ITEM(Theme::DATA_TYPE_CONSTANT, TabBar, scroll_button_margin);
 	BIND_THEME_ITEM(Theme::DATA_TYPE_CONSTANT, TabBar, scroll_buttons_split);
 
 	BIND_THEME_ITEM_CUSTOM(Theme::DATA_TYPE_STYLEBOX, TabBar, tab_unselected_style, "tab_unselected");

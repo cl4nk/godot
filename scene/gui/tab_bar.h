@@ -176,6 +176,7 @@ private:
 		int tab_separation = 0;
 		int icon_max_width = 0;
 		int hover_switch_wait_msec = 500;
+		int scroll_button_margin = 0;
 		int scroll_buttons_split = 0;
 
 		Ref<StyleBox> tab_unselected_style;

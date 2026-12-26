@@ -1093,6 +1093,7 @@ void fill_default_theme(Ref<Theme> &theme, const Ref<Font> &default_font, const 
 	theme->set_constant("icon_max_width", "TabBar", 0);
 	theme->set_constant("outline_size", "TabBar", 0);
 	theme->set_constant("hover_switch_wait_msec", "TabBar", 500);
+	theme->set_constant("scroll_button_margin", "TabBar", 0);
 	theme->set_constant("scroll_buttons_split", "TabBar", 0);
 
 	// Separators

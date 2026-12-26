@@ -889,6 +889,7 @@ void ThemeClassic::populate_standard_styles(const Ref<EditorTheme> &p_theme, Edi
 		p_theme->set_constant("h_separation", "TabBar", EDSCALE_RND(4));
 		p_theme->set_constant("outline_size", "TabBar", 0);
 		p_theme->set_constant("hover_switch_wait_msec", "TabBar", p_config.dragging_hover_wait_msec);
+		p_theme->set_constant("scroll_button_margin", "TabBar", EDSCALE_RND(4));
 		p_theme->set_constant("scroll_buttons_split", "TabBar", 1);
 	}
 
