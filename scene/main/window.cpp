@@ -1814,8 +1814,6 @@ void Window::_notification(int p_what) {
 		} break;
 
 		case NOTIFICATION_TRANSLATION_CHANGED: {
-			_invalidate_theme_cache();
-			_update_theme_item_cache();
 			_update_displayed_title();
 		} break;
 

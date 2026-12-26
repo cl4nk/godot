@@ -4950,8 +4950,11 @@ void Control::_notification(int p_notification) {
 			if (is_inside_tree()) {
 				data.is_rtl_dirty = true;
 
-				_invalidate_theme_cache();
-				_update_theme_item_cache();
+				// Theme items don't depend on the translation, and every node entering the tree receives it.
+				if (p_notification == NOTIFICATION_LAYOUT_DIRECTION_CHANGED) {
+					_invalidate_theme_cache();
+					_update_theme_item_cache();
+				}
 				queue_redraw();
 
 				update_minimum_size();

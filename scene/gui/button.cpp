@@ -59,6 +59,10 @@ String Button::_get_translated_text(const String &p_text) const {
 void Button::_update_theme_item_cache() {
 	Control::_update_theme_item_cache();
 
+	_update_style_margins_cache();
+}
+
+void Button::_update_style_margins_cache() {
 	theme_cache.max_style_size = Vector2();
 	theme_cache.style_margin_left = 0;
 	theme_cache.style_margin_right = 0;
@@ -184,6 +188,10 @@ void Button::_notification(int p_what) {
 
 		case NOTIFICATION_TRANSLATION_CHANGED: {
 			xl_text = _get_translated_text(text);
+			if (is_inside_tree()) {
+				// The layout direction can depend on the locale.
+				_update_style_margins_cache();
+			}
 			_shape();
 
 			update_minimum_size();
