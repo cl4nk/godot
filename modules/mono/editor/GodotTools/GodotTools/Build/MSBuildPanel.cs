@@ -206,9 +206,10 @@ namespace GodotTools.Build
             Name = "MSBuild".TTR();
             IconName = "BuildCSharp";
             DefaultSlot = EditorDock.DockSlot.Bottom;
-            AvailableLayouts = DockLayout.Horizontal | DockLayout.Floating;
+            AvailableLayouts = DockLayout.All;
             Global = false;
             Transient = true;
+            Closable = true;
         }
 
         public override void _Ready()

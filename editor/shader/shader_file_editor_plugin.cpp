@@ -252,6 +252,7 @@ ShaderFileEditor::ShaderFileEditor() {
 	set_available_layouts(EditorDock::DOCK_LAYOUT_ALL);
 	set_global(false);
 	set_transient(true);
+	set_closable(true);
 	set_custom_minimum_size(Size2(300, 200) * EDSCALE);
 
 	HSplitContainer *main_hs = memnew(HSplitContainer);

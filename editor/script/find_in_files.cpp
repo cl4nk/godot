@@ -1717,7 +1717,7 @@ FindInFilesContainer::FindInFilesContainer() {
 	set_icon_name("Search");
 	set_dock_shortcut(ED_SHORTCUT_AND_COMMAND("bottom_panels/toggle_search_results_bottom_panel", TTRC("Toggle Find in Files Bottom Panel")));
 	set_default_slot(EditorDock::DOCK_SLOT_BOTTOM);
-	set_available_layouts(DOCK_LAYOUT_HORIZONTAL | DOCK_LAYOUT_FLOATING);
+	set_available_layouts(DOCK_LAYOUT_ALL);
 	set_global(false);
 	set_transient(true);
 	set_closable(true);

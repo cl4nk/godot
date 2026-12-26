@@ -184,6 +184,10 @@ void EditorDock::make_floating(int p_screen) {
 void EditorDock::close() {
 	if (is_open) {
 		EditorDockManager::get_singleton()->close_dock(this);
+	} else if (closed_by_user) {
+		// The dock isn't needed anymore, so don't offer to reopen it.
+		closed_by_user = false;
+		EditorDockManager::get_singleton()->update_docks_menu();
 	}
 }
 

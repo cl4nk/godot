@@ -4556,6 +4556,7 @@ TileMapLayerEditor::TileMapLayerEditor() {
 	set_available_layouts(EditorDock::DOCK_LAYOUT_ALL);
 	set_global(false);
 	set_transient(true);
+	set_closable(true);
 
 	main_box_container = memnew(GridContainer);
 	main_box_container->set_columns(2);

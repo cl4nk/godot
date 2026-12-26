@@ -203,6 +203,14 @@ EditorDock *EditorDockManager::get_dock_by_name(const String &p_name) const {
 	return nullptr;
 }
 
+bool EditorDockManager::_is_dock_in_menu(const EditorDock *p_dock) const {
+	if (!p_dock->enabled) {
+		return false;
+	}
+	// Docks that aren't global only make sense in some contexts, so they are listed only while their plugin needs them.
+	return p_dock->global || (p_dock->closable && (p_dock->is_open || p_dock->closed_by_user));
+}
+
 void EditorDockManager::update_docks_menu() {
 	docks_menu->clear();
 	docks_menu->reset_size();
@@ -218,7 +226,7 @@ void EditorDockManager::update_docks_menu() {
 	int id = 0;
 	const Callable icon_fetch = callable_mp(EditorNode::get_singleton(), &EditorNode::get_editor_theme_native_menu_icon).bind(global_menu, dark_mode);
 	for (EditorDock *dock : all_docks) {
-		if (!dock->enabled || !dock->global) {
+		if (!_is_dock_in_menu(dock)) {
 			continue;
 		}
 		if (dock->shortcut.is_valid()) {
@@ -246,10 +254,15 @@ void EditorDockManager::_docks_menu_option(int p_id) {
 	ERR_FAIL_NULL(dock);
 	ERR_FAIL_COND_MSG(!all_docks.has(dock), vformat("Menu option for unknown dock '%s'.", dock->get_display_title()));
 	if (dock->is_open) {
-		close_dock(dock);
+		_close_dock_by_user(dock);
 	} else {
 		force_focus_dock(dock);
 	}
+}
+
+void EditorDockManager::_close_dock_by_user(EditorDock *p_dock) {
+	p_dock->closed_by_user = true;
+	close_dock(p_dock);
 }
 
 void EditorDockManager::_window_close_request(WindowWrapper *p_wrapper) {
@@ -415,7 +428,7 @@ void EditorDockManager::_queue_update_tab_style(EditorDock *p_dock) {
 void EditorDockManager::_update_dirty_dock_tabs() {
 	bool update_menu = false;
 	for (EditorDock *dock : dirty_docks) {
-		update_menu = update_menu || dock->global;
+		update_menu = update_menu || _is_dock_in_menu(dock);
 		dock->update_tab_style();
 	}
 	dirty_docks.clear();
@@ -692,6 +705,7 @@ void EditorDockManager::open_dock(EditorDock *p_dock, bool p_set_current) {
 	}
 
 	p_dock->is_open = true;
+	p_dock->closed_by_user = false;
 
 	// Open dock to its previous location.
 	if (p_dock->dock_slot_index != EditorDock::DOCK_SLOT_NONE) {
@@ -940,7 +954,7 @@ void DockContextPopup::_tab_move_right() {
 
 void DockContextPopup::_close_dock() {
 	hide();
-	dock_manager->close_dock(context_dock);
+	dock_manager->_close_dock_by_user(context_dock);
 }
 
 void DockContextPopup::_float_dock() {
@@ -1056,7 +1070,7 @@ void DockShortcutHandler::shortcut_input(const Ref<InputEvent> &p_event) {
 		const Ref<Shortcut> &dock_shortcut = dock->get_dock_shortcut();
 		if (dock_shortcut.is_valid() && dock_shortcut->matches_event(p_event)) {
 			bool was_visible = dock->is_visible();
-			if (!dock->transient || dock->is_open) {
+			if (!dock->transient || dock->is_open || dock->closed_by_user) {
 				EditorDockManager::get_singleton()->force_focus_dock(dock);
 			}
 			DockTabContainer *dock_container = dock->get_parent_container();

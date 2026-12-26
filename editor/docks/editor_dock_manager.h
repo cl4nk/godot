@@ -117,7 +117,9 @@ private:
 	void _dock_split_dragged(int p_offset);
 	void _update_layout();
 
+	bool _is_dock_in_menu(const EditorDock *p_dock) const;
 	void _docks_menu_option(int p_id);
+	void _close_dock_by_user(EditorDock *p_dock);
 
 	void _window_close_request(WindowWrapper *p_wrapper);
 	EditorDock *_close_window(WindowWrapper *p_wrapper);

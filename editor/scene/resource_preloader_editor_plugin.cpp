@@ -391,6 +391,7 @@ ResourcePreloaderEditor::ResourcePreloaderEditor() {
 	set_available_layouts(EditorDock::DOCK_LAYOUT_ALL);
 	set_global(false);
 	set_transient(true);
+	set_closable(true);
 
 	set_custom_minimum_size(Size2(0, 250 * EDSCALE));
 
