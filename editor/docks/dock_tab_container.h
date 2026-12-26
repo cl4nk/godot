@@ -118,6 +118,9 @@ public:
 	void save_docks_to_config(Ref<ConfigFile> p_layout, const String &p_section);
 	virtual void load_selected_tab(int p_idx);
 
+	// Returns the closest valid index. Pinned docks are always before the others.
+	int clamp_dock_index(EditorDock *p_dock, int p_index) const;
+
 	// This method should only be called by EditorDock.
 	void move_dock_index(EditorDock *p_dock, int p_to_index, bool p_set_current);
 

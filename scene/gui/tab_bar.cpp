@@ -789,7 +789,7 @@ void TabBar::_notification(int p_what) {
 
 			// Draw unselected tabs in the back.
 			for (int i = 0; i <= max_drawn_tab; i++) {
-				if (tabs[i].hidden || !_is_tab_drawn(i)) {
+				if (!_is_tab_drawn(i)) {
 					continue;
 				}
 
@@ -817,7 +817,7 @@ void TabBar::_notification(int p_what) {
 			}
 
 			// Draw selected tab in the front, but only if it's visible.
-			if (current >= 0 && _is_tab_drawn(current) && !tabs[current].hidden) {
+			if (current != -1 && _is_tab_drawn(current)) {
 				Ref<StyleBox> sb = tabs[current].disabled ? theme_cache.tab_disabled_style : theme_cache.tab_selected_style;
 				Color col = _select_color(tabs[current].font_color_overrides[DrawMode::DRAW_PRESSED], theme_cache.font_selected_color);
 
@@ -841,7 +841,8 @@ void TabBar::_draw_tab_drop(RID p_canvas_item) {
 	int x;
 	bool rtl = is_layout_rtl();
 
-	const Point2 drop_point = _clamp_drop_point(get_local_mouse_position(), get_viewport()->gui_get_drag_data());
+	const Dictionary drag_data = get_viewport()->gui_get_drag_data();
+	const Point2 drop_point = _clamp_drop_point(get_local_mouse_position(), drag_data.get("tab_pinned", false));
 	int closest_tab = get_closest_tab_idx_to_point(drop_point);
 	if (closest_tab != -1) {
 		Rect2 tab_rect = get_tab_rect(closest_tab);
@@ -1359,6 +1360,7 @@ void TabBar::set_tab_pinned(int p_tab, bool p_pinned) {
 	if (scroll_to_selected) {
 		ensure_tab_visible(current);
 	}
+	queue_accessibility_update();
 	queue_redraw();
 	update_desired_size();
 }
@@ -1449,7 +1451,7 @@ void TabBar::_update_hover() {
 	int hover_now = -1;
 	int hover_buttons = -1;
 	for (int i = 0; i <= max_drawn_tab; i++) {
-		if (tabs[i].hidden || !_is_tab_drawn(i)) {
+		if (!_is_tab_drawn(i)) {
 			continue;
 		}
 
@@ -1628,7 +1630,7 @@ void TabBar::_update_cache(bool p_update_hover) {
 	max_drawn_tab = tabs.size() - 1;
 
 	for (int i = 0; i < tabs.size(); i++) {
-		if (!_is_tab_drawn(i)) {
+		if ((i >= fixed_tab_count && i < first_scrolled_tab) || i > max_drawn_tab) {
 			tabs.write[i].ofs_cache = 0;
 			continue;
 		}
@@ -1693,7 +1695,7 @@ void TabBar::_update_cache(bool p_update_hover) {
 		if (i == first_scrolled_tab) {
 			w += start_ofs;
 		}
-		if (!tabs[i].hidden && _is_tab_drawn(i)) {
+		if (_is_tab_drawn(i)) {
 			tabs.write[i].ofs_cache = w;
 
 			w += tabs[i].size_cache;
@@ -2063,21 +2065,20 @@ bool TabBar::_handle_can_drop_data(const String &p_type, const Point2 &p_point, 
 	return false;
 }
 
-Point2 TabBar::_clamp_drop_point(const Point2 &p_point, const Dictionary &p_drag_data) const {
-	const bool pinned = p_drag_data.get("tab_pinned", false);
+Point2 TabBar::_clamp_drop_point(const Point2 &p_point, bool p_pinned) const {
 	const int pinned_count = clamp_index_to_pinned_tabs(0, false);
-	if (tabs.is_empty() || (!pinned && pinned_count == 0)) {
+	if (tabs.is_empty() || (!p_pinned && pinned_count == 0)) {
 		return p_point;
 	}
 
 	// Get the edge between the pinned tabs and the others.
 	const int first_unpinned_tab = MAX(pinned_count, _get_first_scrolled_tab());
 	const bool rtl = is_layout_rtl();
-	const bool all_pinned = first_unpinned_tab > max_drawn_tab;
+	const bool after_last_tab = first_unpinned_tab > max_drawn_tab;
 	const Rect2 rect = get_tab_rect(MIN(first_unpinned_tab, max_drawn_tab));
-	const real_t edge = all_pinned != rtl ? rect.get_end().x : rect.position.x;
+	const real_t edge = after_last_tab != rtl ? rect.get_end().x : rect.position.x;
 
-	return Point2(pinned != rtl ? MIN(p_point.x, edge) : MAX(p_point.x, edge), p_point.y);
+	return Point2(p_pinned != rtl ? MIN(p_point.x, edge) : MAX(p_point.x, edge), p_point.y);
 }
 
 void TabBar::_handle_drop_data(const String &p_type, const Point2 &p_point, const Variant &p_data, const Callable &p_move_tab_callback, const Callable &p_move_tab_from_other_callback) {
@@ -2090,7 +2091,7 @@ void TabBar::_handle_drop_data(const String &p_type, const Point2 &p_point, cons
 	if (tab_type == p_type) {
 		int tab_from_id = d["tab_index"];
 		const bool tab_pinned = d.get("tab_pinned", false);
-		const Point2 drop_point = _clamp_drop_point(p_point, d);
+		const Point2 drop_point = _clamp_drop_point(p_point, tab_pinned);
 		int hover_now = (p_point == Vector2(Math::INF, Math::INF)) ? current : get_closest_tab_idx_to_point(drop_point);
 		NodePath from_path = d["from_path"];
 		NodePath to_path = get_path();
@@ -2201,7 +2202,7 @@ int TabBar::get_tab_idx_at_point(const Point2 &p_point) const {
 	int hover_now = -1;
 
 	for (int i = 0; i <= max_drawn_tab; i++) {
-		if (!tabs[i].hidden && _is_tab_drawn(i)) {
+		if (_is_tab_drawn(i)) {
 			Rect2 rect = get_tab_rect(i);
 			if (rect.has_point(p_point)) {
 				hover_now = i;
@@ -2223,7 +2224,7 @@ int TabBar::get_closest_tab_idx_to_point(const Point2 &p_point) const {
 	// Search along the x-axis since the TabBar is horizontal.
 	if (closest_tab == -1) {
 		for (int i = 0; i <= max_drawn_tab; i++) {
-			if (!tabs[i].hidden && _is_tab_drawn(i)) {
+			if (_is_tab_drawn(i)) {
 				float center = get_tab_rect(i).get_center().x;
 				float distance = Math::abs(center - p_point.x);
 				if (distance < closest_distance) {

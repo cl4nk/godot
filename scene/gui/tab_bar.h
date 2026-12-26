@@ -223,9 +223,9 @@ private:
 	int get_tab_width(int p_idx) const;
 	Size2 _get_tab_icon_size(int p_idx) const;
 	int _get_first_scrolled_tab() const { return fixed_tab_count + offset; }
-	bool _is_tab_drawn(int p_idx) const { return p_idx <= max_drawn_tab && (p_idx < fixed_tab_count || p_idx >= _get_first_scrolled_tab()); }
+	bool _is_tab_drawn(int p_idx) const { return !tabs[p_idx].hidden && p_idx <= max_drawn_tab && (p_idx < fixed_tab_count || p_idx >= _get_first_scrolled_tab()); }
 	void _update_fixed_tabs(int p_limit);
-	Point2 _clamp_drop_point(const Point2 &p_point, const Dictionary &p_drag_data) const;
+	Point2 _clamp_drop_point(const Point2 &p_point, bool p_pinned) const;
 	void _ensure_no_over_offset();
 	bool _can_deselect() const;
 

@@ -1418,6 +1418,39 @@ TEST_CASE("[SceneTree][TabBar] Mouse interaction") {
 		SIGNAL_CHECK_FALSE("tab_changed");
 	}
 
+	SUBCASE("[TabBar] Drag and drop pinned tabs") {
+		tab_bar->set_drag_to_rearrange_enabled(true);
+		tab_bar->set_tab_pinned(0, true);
+
+		SUBCASE("Left-to-right") {
+		}
+		SUBCASE("Right-to-left") {
+			tab_bar->set_layout_direction(Control::LAYOUT_DIRECTION_RTL);
+		}
+		MessageQueue::get_singleton()->flush();
+		// The tab bar is on the other side of the window in right-to-left layouts.
+		Point2 first_tab_pos = tab_bar->get_global_position() + tab_bar->get_tab_rect(0).get_center();
+		Point2 last_tab_pos = tab_bar->get_global_position() + tab_bar->get_tab_rect(2).get_center();
+
+		// Other tabs dropped on a pinned tab are moved right after it.
+		SEND_GUI_MOUSE_BUTTON_EVENT(last_tab_pos, MouseButton::LEFT, MouseButtonMask::LEFT, Key::NONE);
+		SEND_GUI_MOUSE_MOTION_EVENT(first_tab_pos, MouseButtonMask::LEFT, Key::NONE);
+		CHECK(tab_bar->get_viewport()->gui_is_dragging());
+		SEND_GUI_MOUSE_BUTTON_RELEASED_EVENT(first_tab_pos, MouseButton::LEFT, MouseButtonMask::NONE, Key::NONE);
+		CHECK(tab_bar->get_tab_title(0) == "tab0");
+		CHECK(tab_bar->get_tab_title(1) == "tab2    ");
+		CHECK(tab_bar->get_tab_title(2) == "tab1 ");
+
+		// The pinned tab can't be moved after the others.
+		last_tab_pos = tab_bar->get_global_position() + tab_bar->get_tab_rect(2).get_center();
+		SEND_GUI_MOUSE_BUTTON_EVENT(first_tab_pos, MouseButton::LEFT, MouseButtonMask::LEFT, Key::NONE);
+		SEND_GUI_MOUSE_MOTION_EVENT(last_tab_pos, MouseButtonMask::LEFT, Key::NONE);
+		CHECK(tab_bar->get_viewport()->gui_is_dragging());
+		SEND_GUI_MOUSE_BUTTON_RELEASED_EVENT(last_tab_pos, MouseButton::LEFT, MouseButtonMask::NONE, Key::NONE);
+		CHECK(tab_bar->get_tab_title(0) == "tab0");
+		CHECK(tab_bar->is_tab_pinned(0));
+	}
+
 	SUBCASE("[TabBar] Drag and drop to different TabBar") {
 		TabBar *target_tab_bar = memnew(TabBar);
 		SceneTree::get_singleton()->get_root()->add_child(target_tab_bar);

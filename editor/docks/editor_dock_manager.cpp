@@ -1027,10 +1027,8 @@ void DockContextPopup::_update_buttons() {
 	tab_move_right_button->set_disabled(true);
 	if (context_tab_container && context_tab_container->get_tab_count() > 0) {
 		int context_tab_index = context_tab_container->get_tab_idx_from_control(context_dock);
-		// Tabs can't move past the edge between the pinned ones and the others.
-		const TabBar *tab_bar = context_tab_container->get_tab_bar();
-		tab_move_left_button->set_disabled(context_tab_index == 0 || tab_bar->clamp_index_to_pinned_tabs(context_tab_index - 1, context_dock->pinned, context_tab_index) == context_tab_index);
-		tab_move_right_button->set_disabled(context_tab_index >= context_tab_container->get_tab_count() - 1 || tab_bar->clamp_index_to_pinned_tabs(context_tab_index + 1, context_dock->pinned, context_tab_index) == context_tab_index);
+		tab_move_left_button->set_disabled(context_tab_container->clamp_dock_index(context_dock, context_tab_index - 1) == context_tab_index);
+		tab_move_right_button->set_disabled(context_tab_container->clamp_dock_index(context_dock, context_tab_index + 1) == context_tab_index);
 	}
 	reset_size();
 }

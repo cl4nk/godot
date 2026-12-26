@@ -315,10 +315,14 @@ void DockTabContainer::set_dock_context_popup(DockContextPopup *p_popup) {
 	set_popup(dock_context_popup);
 }
 
+int DockTabContainer::clamp_dock_index(EditorDock *p_dock, int p_index) const {
+	const int index = get_tab_bar()->clamp_index_to_pinned_tabs(p_index, p_dock->is_pinned(), get_tab_idx_from_control(p_dock));
+	return CLAMP(index, 0, get_tab_count() - 1);
+}
+
 void DockTabContainer::move_dock_index(EditorDock *p_dock, int p_to_index, bool p_set_current) {
 	set_block_signals(true);
-	int target_index = get_tab_bar()->clamp_index_to_pinned_tabs(p_to_index, p_dock->is_pinned(), get_tab_idx_from_control(p_dock));
-	target_index = CLAMP(target_index, 0, get_tab_count() - 1);
+	int target_index = clamp_dock_index(p_dock, p_to_index);
 	move_child(p_dock, get_dock(target_index)->get_index(false));
 
 	if (p_set_current && !p_dock->is_visible_in_tree()) {
