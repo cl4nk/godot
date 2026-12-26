@@ -35,13 +35,12 @@
 #include "scene/gui/popup_menu.h"
 #include "scene/gui/texture_rect.h"
 
-class EditorSelectionHistory;
 class MarginContainer;
 
 class EditorObjectSelector : public Button {
 	GDCLASS(EditorObjectSelector, Button);
 
-	EditorSelectionHistory *history = nullptr;
+	ObjectID object_id;
 
 	MarginContainer *main_mc = nullptr;
 	TextureRect *current_object_icon = nullptr;
@@ -62,9 +61,8 @@ protected:
 public:
 	virtual Size2 get_minimum_size() const override;
 
+	void set_object(const Object *p_object);
 	void update_path();
-	void clear_path();
-	void enable_path();
 
-	EditorObjectSelector(EditorSelectionHistory *p_history);
+	EditorObjectSelector();
 };

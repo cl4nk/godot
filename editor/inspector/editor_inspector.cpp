@@ -4219,7 +4219,7 @@ void EditorInspector::cleanup_plugins() {
 }
 
 bool EditorInspector::is_main_editor_inspector() const {
-	return InspectorDock::get_singleton() && InspectorDock::get_inspector_singleton() == this;
+	return InspectorDock::find_inspector(this) == this;
 }
 
 String EditorInspector::get_selected_path() const {

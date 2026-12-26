@@ -104,7 +104,7 @@ void EditorObjectSelector::_show_popup() {
 }
 
 void EditorObjectSelector::_about_to_show() {
-	Object *obj = ObjectDB::get_instance(history->get_path_object(history->get_path_size() - 1));
+	Object *obj = ObjectDB::get_instance(object_id);
 	if (!obj) {
 		return;
 	}
@@ -118,38 +118,27 @@ void EditorObjectSelector::_about_to_show() {
 	}
 }
 
+void EditorObjectSelector::set_object(const Object *p_object) {
+	object_id = p_object ? p_object->get_instance_id() : ObjectID();
+
+	set_disabled(!p_object);
+	sub_objects_icon->set_visible(p_object);
+	update_path();
+}
+
 void EditorObjectSelector::update_path() {
-	for (int i = 0; i < history->get_path_size(); i++) {
-		Object *obj = ObjectDB::get_instance(history->get_path_object(i));
-		if (!obj) {
-			continue;
-		}
-
-		Ref<Texture2D> obj_icon = EditorNode::get_singleton()->get_object_icon(obj);
-		if (obj_icon.is_valid()) {
-			current_object_icon->set_texture(obj_icon);
-		}
-
-		if (i == history->get_path_size() - 1) {
-			const String name = InspectorDock::get_object_display_name(obj);
-			current_object_label->set_text(name);
-			set_tooltip_text(name + "\n" + vformat(TTR("Type: %s"), obj->get_class()) + "\n" + TTR("Click to open a list of sub-resources."));
-		}
+	Object *obj = ObjectDB::get_instance(object_id);
+	if (!obj) {
+		current_object_icon->set_texture(nullptr);
+		current_object_label->set_text("");
+		set_tooltip_text("");
+		return;
 	}
-}
 
-void EditorObjectSelector::clear_path() {
-	set_disabled(true);
-	set_tooltip_text("");
-
-	current_object_label->set_text("");
-	current_object_icon->set_texture(nullptr);
-	sub_objects_icon->hide();
-}
-
-void EditorObjectSelector::enable_path() {
-	set_disabled(false);
-	sub_objects_icon->show();
+	const String name = InspectorDock::get_object_display_name(obj);
+	current_object_icon->set_texture(EditorNode::get_singleton()->get_object_icon(obj));
+	current_object_label->set_text(name);
+	set_tooltip_text(name + "\n" + vformat(TTR("Type: %s"), obj->get_class()) + "\n" + TTR("Click to open a list of sub-resources."));
 }
 
 void EditorObjectSelector::_id_pressed(int p_idx) {
@@ -186,9 +175,7 @@ void EditorObjectSelector::_notification(int p_what) {
 	}
 }
 
-EditorObjectSelector::EditorObjectSelector(EditorSelectionHistory *p_history) {
-	history = p_history;
-
+EditorObjectSelector::EditorObjectSelector() {
 	main_mc = memnew(MarginContainer);
 	main_mc->set_theme_type_variation("ObjectSelectorMargin");
 	main_mc->set_anchors_and_offsets_preset(PRESET_FULL_RECT);

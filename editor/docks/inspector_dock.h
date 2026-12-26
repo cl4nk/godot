@@ -42,6 +42,7 @@
 
 class EditorFileDialog;
 class EditorObjectSelector;
+class MarginContainer;
 
 class InspectorDock : public EditorDock {
 	GDCLASS(InspectorDock, EditorDock);
@@ -74,9 +75,15 @@ class InspectorDock : public EditorDock {
 
 	EditorData *editor_data = nullptr;
 
+	MarginContainer *inspector_container = nullptr;
+	// Always follows the selection, even while another object is pinned, since the rest of the editor relies on it.
 	EditorInspector *inspector = nullptr;
+	// Shown instead of the other inspector while an object is pinned.
+	EditorInspector *pinned_inspector = nullptr;
+	ObjectID pinned_object_id;
+	Ref<Resource> pinned_resource; // Keeps the pinned object alive if it's a resource.
 
-	Object *current = nullptr;
+	ObjectID current_id;
 
 	Button *backward_button = nullptr;
 	PopupMenu *backward_popup = nullptr;
@@ -84,6 +91,7 @@ class InspectorDock : public EditorDock {
 
 	EditorFileDialog *load_resource_dialog = nullptr;
 	CreateDialog *new_resource_dialog = nullptr;
+	Button *pin_button = nullptr;
 	Button *resource_save_button = nullptr;
 	MenuButton *resource_extra_button = nullptr;
 	LineEdit *search = nullptr;
@@ -116,12 +124,14 @@ class InspectorDock : public EditorDock {
 	void _copy_resource();
 	void _paste_resource();
 	void _prepare_resource_extra_popup();
+	Object *_get_current_object() const;
 	Ref<Resource> _get_current_resource() const;
 
 	void _info_pressed();
 	void _resource_created();
 	void _resource_selected(const Ref<Resource> &p_res, const String &p_property);
 	void _files_moved(const String &p_old_file, const String &p_new_file);
+	void _resource_removed(const Ref<Resource> &p_resource);
 	void _edit_forward();
 	void _edit_back_pressed();
 	void _edit_back_input(const Ref<InputEvent> &p_event);
@@ -131,18 +141,48 @@ class InspectorDock : public EditorDock {
 	void _select_history(int p_idx);
 	void _prepare_history();
 
+	EditorInspector *_create_inspector();
+	EditorInspector *_get_shown_inspector() const { return pinned_inspector ? pinned_inspector : inspector; }
+	void _set_property_name_style(EditorPropertyNameProcessor::Style p_style);
+	void _update_object(Object *p_object);
+	void _update_editable_info(Object *p_object);
+	void _set_info(const String &p_button_text, const String &p_message, bool p_is_warning);
+	void _follow_selection();
+
+	void _pin_toggled(bool p_pinned);
+	void _pin_object(Object *p_object);
+	void _unpin_object();
+	void _update_pinned_object();
+
+	void _property_keyed(const String &p_property, const Variant &p_value, bool p_advance);
+	void _object_id_selected(ObjectID p_id);
+
 	virtual void shortcut_input(const Ref<InputEvent> &p_event) override;
 
 private:
 	static inline InspectorDock *singleton = nullptr;
+	static inline LocalVector<InspectorDock *> docks;
 
 public:
+	static constexpr int MAX_DOCKS = 4;
+
+	// The main inspector. The other ones follow it, unless they have a pinned object.
 	static InspectorDock *get_singleton() { return singleton; }
 	static EditorInspector *get_inspector_singleton() { return singleton->inspector; }
+	static const LocalVector<InspectorDock *> &get_docks() { return docks; }
+
+	// Returns the dock inspector that contains the node, or the main one if there is none.
+	static EditorInspector *find_inspector(const Node *p_node);
+	static void update_inspectors();
+	static void cleanup_objects();
+	static void set_keying(bool p_active);
 
 protected:
 	static void _bind_methods();
 	void _notification(int p_what);
+
+	virtual void save_layout_to_config(Ref<ConfigFile> &p_layout, const String &p_section) const override;
+	virtual void load_layout_from_config(const Ref<ConfigFile> &p_layout, const String &p_section) override;
 
 public:
 	static String get_object_display_name(Object *p_object);

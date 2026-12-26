@@ -2385,7 +2385,7 @@ void AnimationPlayerEditorPlugin::_transform_3d_key_request(Object *sp, const St
 }
 
 void AnimationPlayerEditorPlugin::_update_keying() {
-	InspectorDock::get_inspector_singleton()->set_keying(anim_editor->get_track_editor()->has_keying());
+	InspectorDock::set_keying(anim_editor->get_track_editor()->has_keying());
 }
 
 void AnimationPlayerEditorPlugin::edit(Object *p_object) {

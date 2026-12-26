@@ -30,6 +30,8 @@
 
 #include "inspector_dock.h"
 
+#include "core/io/config_file.h"
+#include "core/io/file_access.h"
 #include "core/io/resource_loader.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
@@ -48,6 +50,7 @@
 #include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_scale.h"
 #include "scene/gui/box_container.h"
+#include "scene/gui/margin_container.h"
 
 void InspectorDock::_prepare_menu() {
 	PopupMenu *menu = object_menu->get_popup();
@@ -68,6 +71,8 @@ void InspectorDock::_menu_option_confirm(int p_option, bool p_confirmed) {
 	if (!p_confirmed) {
 		current_option = p_option;
 	}
+
+	Object *current = _get_current_object();
 
 	switch (p_option) {
 		case EXPAND_ALL: {
@@ -113,7 +118,7 @@ void InspectorDock::_menu_option_confirm(int p_option, bool p_confirmed) {
 		case OBJECT_REQUEST_HELP: {
 			if (current) {
 				ScriptEditor::get_singleton()->focus_editor();
-				emit_signal(SNAME("request_help"), current->get_class());
+				singleton->emit_signal(SNAME("request_help"), current->get_class());
 			}
 		} break;
 
@@ -210,8 +215,7 @@ void InspectorDock::_menu_option_confirm(int p_option, bool p_confirmed) {
 		case PROPERTY_NAME_STYLE_RAW:
 		case PROPERTY_NAME_STYLE_CAPITALIZED:
 		case PROPERTY_NAME_STYLE_LOCALIZED: {
-			property_name_style = (EditorPropertyNameProcessor::Style)(p_option - PROPERTY_NAME_STYLE_RAW);
-			inspector->set_property_name_style(property_name_style);
+			_set_property_name_style((EditorPropertyNameProcessor::Style)(p_option - PROPERTY_NAME_STYLE_RAW));
 		} break;
 
 		default: {
@@ -308,16 +312,18 @@ void InspectorDock::_paste_resource() {
 void InspectorDock::_prepare_resource_extra_popup() {
 	Ref<Resource> r = EditorSettings::get_singleton()->get_resource_clipboard();
 	PopupMenu *popup = resource_extra_button->get_popup();
-	popup->set_item_disabled(popup->get_item_index(RESOURCE_EDIT_CLIPBOARD), r.is_null());
+	popup->set_item_disabled(popup->get_item_index(RESOURCE_EDIT_CLIPBOARD), r.is_null() || pinned_inspector);
 
 	Ref<Resource> current_res = _get_current_resource();
 	popup->set_item_disabled(popup->get_item_index(RESOURCE_SHOW_IN_FILESYSTEM), current_res.is_null() || current_res->is_built_in());
 }
 
+Object *InspectorDock::_get_current_object() const {
+	return ObjectDB::get_instance(current_id);
+}
+
 Ref<Resource> InspectorDock::_get_current_resource() const {
-	ObjectID current_id = EditorNode::get_singleton()->get_editor_selection_history()->get_current();
-	Object *current_obj = current_id.is_valid() ? ObjectDB::get_instance(current_id) : nullptr;
-	return Ref<Resource>(Object::cast_to<Resource>(current_obj));
+	return Ref<Resource>(Object::cast_to<Resource>(_get_current_object()));
 }
 
 void InspectorDock::_prepare_history() {
@@ -344,7 +350,7 @@ void InspectorDock::_prepare_history() {
 		Ref<Texture2D> icon = EditorNode::get_singleton()->get_object_icon(obj);
 
 		String text = InspectorDock::get_object_display_name(obj);
-		if (i == editor_history->get_history_pos() && current) {
+		if (i == editor_history->get_history_pos() && current_id.is_valid()) {
 			text += " " + TTR("(Current)");
 		}
 		backward_popup->add_icon_item(icon, text, i);
@@ -390,12 +396,18 @@ void InspectorDock::_files_moved(const String &p_old_file, const String &p_new_f
 		return;
 	}
 
-	ObjectID current_id = EditorNode::get_singleton()->get_editor_selection_history()->get_current();
-	Ref<Resource> res(current_id.is_valid() ? ObjectDB::get_instance(current_id) : nullptr);
+	Ref<Resource> res = _get_current_resource();
 	// We only care about updating the path if the current object is the one being renamed.
-	if (res.is_valid() && p_old_file == res->get_path()) {
+	// Another inspector editing the same object may have already updated it.
+	if (res.is_valid() && (p_old_file == res->get_path() || p_new_file == res->get_path())) {
 		res->set_path(p_new_file);
 		object_selector->update_path();
+	}
+}
+
+void InspectorDock::_resource_removed(const Ref<Resource> &p_resource) {
+	if (pinned_inspector && pinned_resource == p_resource) {
+		_unpin_object();
 	}
 }
 
@@ -403,7 +415,7 @@ void InspectorDock::_edit_forward() {
 	if (EditorNode::get_singleton()->get_editor_selection_history()->next()) {
 		EditorNode::get_singleton()->edit_current();
 
-		if (const EditorDebuggerRemoteObjects *robjs = Object::cast_to<EditorDebuggerRemoteObjects>(current)) {
+		if (const EditorDebuggerRemoteObjects *robjs = Object::cast_to<EditorDebuggerRemoteObjects>(_get_current_object())) {
 			EditorDebuggerNode::get_singleton()->set_remote_selection(robjs->remote_object_ids, robjs->debugger_id);
 		}
 	}
@@ -411,10 +423,10 @@ void InspectorDock::_edit_forward() {
 
 void InspectorDock::_edit_back_pressed() {
 	EditorSelectionHistory *editor_history = EditorNode::get_singleton()->get_editor_selection_history();
-	if ((current && editor_history->previous()) || editor_history->get_path_size() == 1) {
+	if ((_get_current_object() && editor_history->previous()) || editor_history->get_path_size() == 1) {
 		EditorNode::get_singleton()->edit_current();
 
-		if (const EditorDebuggerRemoteObjects *robjs = Object::cast_to<EditorDebuggerRemoteObjects>(current)) {
+		if (const EditorDebuggerRemoteObjects *robjs = Object::cast_to<EditorDebuggerRemoteObjects>(_get_current_object())) {
 			EditorDebuggerNode::get_singleton()->set_remote_selection(robjs->remote_object_ids, robjs->debugger_id);
 		}
 	}
@@ -430,15 +442,15 @@ void InspectorDock::_edit_back_input(const Ref<InputEvent> &p_event) {
 }
 
 void InspectorDock::_menu_collapseall() {
-	inspector->collapse_all_folding();
+	_get_shown_inspector()->collapse_all_folding();
 }
 
 void InspectorDock::_menu_expandall() {
-	inspector->expand_all_folding();
+	_get_shown_inspector()->expand_all_folding();
 }
 
 void InspectorDock::_menu_expand_revertable() {
-	inspector->expand_revertable();
+	_get_shown_inspector()->expand_revertable();
 }
 
 void InspectorDock::_info_pressed() {
@@ -451,14 +463,23 @@ Container *InspectorDock::get_addon_area() {
 
 void InspectorDock::_notification(int p_what) {
 	switch (p_what) {
+		case NOTIFICATION_READY: {
+			EditorNode::get_singleton()->connect("scene_changed", callable_mp(this, &InspectorDock::_update_pinned_object));
+		} break;
+
 		case NOTIFICATION_TRANSLATION_CHANGED: {
 			backward_button->set_tooltip_text(TTR("Go to previous edited object in history.") + "\n" + TTR("Right-click to show history of edited objects."));
 
-			update(current);
+			if (this != singleton) {
+				set_title(vformat("%s %d", TTR("Inspector"), docks.find(this) + 1));
+			}
+
+			_update_object(_get_current_object());
 			[[fallthrough]];
 		}
 		case NOTIFICATION_THEME_CHANGED:
 		case NOTIFICATION_LAYOUT_DIRECTION_CHANGED: {
+			pin_button->set_button_icon(get_editor_theme_icon(SNAME("Pin")));
 			resource_save_button->set_button_icon(get_editor_theme_icon(SNAME("Save")));
 			resource_extra_button->set_button_icon(get_editor_theme_icon(SNAME("GuiTabMenuHl")));
 
@@ -493,13 +514,21 @@ void InspectorDock::_notification(int p_what) {
 			}
 		} break;
 
+		case NOTIFICATION_VISIBILITY_CHANGED: {
+			if (this != singleton) {
+				_follow_selection();
+			}
+		} break;
+
 		case EditorSettings::NOTIFICATION_EDITOR_SETTINGS_CHANGED: {
 			if (EditorSettings::get_singleton()->check_changed_settings_in_group("interface/inspector")) {
-				property_name_style = EditorPropertyNameProcessor::get_default_inspector_style();
-				inspector->set_property_name_style(property_name_style);
+				_set_property_name_style(EditorPropertyNameProcessor::get_default_inspector_style());
 
 				bool disable_folding = EDITOR_GET("interface/inspector/disable_folding");
 				inspector->set_use_folding(!disable_folding);
+				if (pinned_inspector) {
+					pinned_inspector->set_use_folding(!disable_folding);
+				}
 			}
 		} break;
 	}
@@ -547,6 +576,12 @@ void InspectorDock::open_resource(const String &p_type) {
 }
 
 void InspectorDock::set_info(const String &p_button_text, const String &p_message, bool p_is_warning) {
+	if (!pinned_inspector) {
+		_set_info(p_button_text, p_message, p_is_warning);
+	}
+}
+
+void InspectorDock::_set_info(const String &p_button_text, const String &p_message, bool p_is_warning) {
 	info->hide();
 	info_is_warning = p_is_warning;
 
@@ -569,19 +604,71 @@ void InspectorDock::clear() {
 }
 
 void InspectorDock::update(Object *p_object) {
+	if (!pinned_inspector) {
+		_update_object(p_object);
+	}
+}
+
+void InspectorDock::_update_editable_info(Object *p_object) {
+	String editable_info; // None by default.
+	bool is_warning = false;
+
+	if (p_object->call(SNAME("_is_read_only")).operator bool()) {
+		editable_info = TTR("This object is marked as read-only, so it's not editable.");
+	}
+
+	const Node *edited_scene = EditorNode::get_singleton()->get_edited_scene();
+	const String scene_path = edited_scene ? edited_scene->get_scene_file_path() : String();
+
+	if (const Resource *resource = Object::cast_to<Resource>(p_object)) {
+		int subr_idx = resource->get_path().find("::");
+		if (subr_idx != -1) {
+			String base_path = resource->get_path().substr(0, subr_idx);
+			if (FileAccess::exists(base_path + ".import")) {
+				if (!base_path.is_resource_file()) {
+					if (edited_scene && scene_path == base_path) {
+						is_warning = true;
+					}
+				}
+				editable_info = TTR("This resource belongs to a scene that was imported, so it's not editable.\nPlease read the documentation relevant to importing scenes to better understand this workflow.");
+			} else if ((!edited_scene || scene_path != base_path) && ResourceLoader::get_resource_type(base_path) == "PackedScene") {
+				editable_info = TTR("This resource belongs to a scene that was instantiated or inherited.\nChanges to it must be made inside the original scene.");
+			}
+		} else if (resource->get_path().is_resource_file()) {
+			if (FileAccess::exists(resource->get_path() + ".import")) {
+				editable_info = TTR("This resource was imported, so it's not editable. Change its settings in the import panel and then re-import.");
+			}
+		}
+	} else if (Object::cast_to<Node>(p_object)) {
+		if (!scene_path.is_empty() && FileAccess::exists(scene_path + ".import")) {
+			editable_info = TTR("This scene was imported, so changes to it won't be kept.\nInstantiating or inheriting it will allow you to make changes to it.\nPlease read the documentation relevant to importing scenes to better understand this workflow.");
+			is_warning = true;
+		}
+	}
+
+	_set_info(
+			is_warning ? TTR("Changes may be lost!") : TTR("This object is read-only."),
+			editable_info,
+			is_warning);
+}
+
+void InspectorDock::_update_object(Object *p_object) {
 	EditorSelectionHistory *editor_history = EditorNode::get_singleton()->get_editor_selection_history();
 
 	backward_button->set_disabled(editor_history->is_at_beginning());
 	forward_button->set_disabled(editor_history->is_at_end());
+	backward_button->set_visible(!pinned_inspector);
+	forward_button->set_visible(!pinned_inspector);
 
-	object_selector->update_path();
-
-	current = p_object;
+	current_id = p_object ? p_object->get_instance_id() : ObjectID();
 
 	const bool is_object = p_object != nullptr;
 	const bool is_resource = is_object && p_object->is_class("Resource");
 	const bool is_text_file = is_object && p_object->is_class("TextFile");
 	const bool is_node = is_object && p_object->is_class("Node");
+
+	object_selector->set_object(is_text_file ? nullptr : p_object);
+	pin_button->set_disabled(!pinned_inspector && !is_node && (!is_resource || is_text_file));
 
 	object_menu->set_disabled(!is_object || is_text_file);
 	search->set_editable(is_object && !is_text_file);
@@ -589,6 +676,9 @@ void InspectorDock::update(Object *p_object) {
 	resource_save_button->set_visible(is_resource || is_text_file);
 
 	PopupMenu *resource_extra_popup = resource_extra_button->get_popup();
+	// A pinned inspector can't switch to another object.
+	resource_extra_popup->set_item_disabled(resource_extra_popup->get_item_index(RESOURCE_NEW), pinned_inspector);
+	resource_extra_popup->set_item_disabled(resource_extra_popup->get_item_index(RESOURCE_LOAD), pinned_inspector);
 	resource_extra_popup->set_item_disabled(resource_extra_popup->get_item_index(RESOURCE_SAVE), !is_resource || is_text_file);
 	resource_extra_popup->set_item_disabled(resource_extra_popup->get_item_index(RESOURCE_SAVE_AS), !is_resource || is_text_file);
 	resource_extra_popup->set_item_disabled(resource_extra_popup->get_item_index(RESOURCE_COPY), !is_resource || is_text_file);
@@ -597,11 +687,10 @@ void InspectorDock::update(Object *p_object) {
 
 	if (!is_object || is_text_file) {
 		info->hide();
-		object_selector->clear_path();
 		return;
 	}
 
-	object_selector->enable_path();
+	_update_editable_info(p_object);
 
 	PopupMenu *p = object_menu->get_popup();
 
@@ -650,6 +739,163 @@ void InspectorDock::update(Object *p_object) {
 			i++;
 			I = I->next();
 		}
+	}
+}
+
+EditorInspector *InspectorDock::find_inspector(const Node *p_node) {
+	for (const InspectorDock *dock : docks) {
+		for (EditorInspector *dock_inspector : { dock->inspector, dock->pinned_inspector }) {
+			if (dock_inspector && (dock_inspector == p_node || dock_inspector->is_ancestor_of(p_node))) {
+				return dock_inspector;
+			}
+		}
+	}
+	return singleton ? singleton->inspector : nullptr;
+}
+
+void InspectorDock::update_inspectors() {
+	for (InspectorDock *dock : docks) {
+		dock->inspector->update_tree();
+		if (dock->pinned_inspector) {
+			dock->pinned_inspector->update_tree();
+		}
+	}
+}
+
+void InspectorDock::cleanup_objects() {
+	for (InspectorDock *dock : docks) {
+		dock->inspector->cleanup_object();
+		if (dock->pinned_inspector) {
+			dock->_update_pinned_object();
+		} else if (dock != singleton) {
+			dock->_follow_selection();
+		}
+	}
+}
+
+void InspectorDock::set_keying(bool p_active) {
+	// Keys are inserted for the selected node, so not for pinned objects.
+	for (InspectorDock *dock : docks) {
+		dock->inspector->set_keying(p_active);
+	}
+}
+
+EditorInspector *InspectorDock::_create_inspector() {
+	EditorInspector *new_inspector = EditorInspector::create_default_inspector(search);
+	inspector_container->add_child(new_inspector);
+	new_inspector->connect("resource_selected", callable_mp(this, &InspectorDock::_resource_selected));
+	return new_inspector;
+}
+
+void InspectorDock::_follow_selection() {
+	// Hidden docks are updated when they are shown again.
+	if (pinned_inspector || !is_visible_in_tree()) {
+		return;
+	}
+	Object *object = get_inspector_singleton()->get_edited_object();
+	inspector->edit(object);
+	_update_object(object);
+}
+
+void InspectorDock::_pin_toggled(bool p_pinned) {
+	if (p_pinned) {
+		_pin_object(_get_current_object());
+	} else {
+		_unpin_object();
+	}
+}
+
+void InspectorDock::_pin_object(Object *p_object) {
+	ERR_FAIL_NULL(p_object);
+
+	pinned_object_id = p_object->get_instance_id();
+	pinned_resource = Ref<Resource>(Object::cast_to<Resource>(p_object));
+
+	if (!pinned_inspector) {
+		pinned_inspector = _create_inspector();
+		pinned_inspector->set_property_name_style(property_name_style);
+		// The pinned node was removed from the tree. It may be back at the end of the frame, if it was only moved.
+		pinned_inspector->connect("edited_object_changed", callable_mp(this, &InspectorDock::_update_pinned_object), CONNECT_DEFERRED);
+		inspector->hide();
+	}
+	pin_button->set_pressed_no_signal(true);
+	_update_pinned_object();
+	callable_mp(pinned_inspector, &EditorInspector::set_scroll_offset).call_deferred(inspector->get_scroll_offset());
+
+	EditorNode::get_singleton()->save_editor_layout_delayed();
+}
+
+void InspectorDock::_unpin_object() {
+	pinned_object_id = ObjectID();
+	pinned_resource.unref();
+
+	memdelete(pinned_inspector);
+	pinned_inspector = nullptr;
+	inspector->show();
+	pin_button->set_pressed_no_signal(false);
+	_update_object(nullptr);
+	_follow_selection();
+
+	EditorNode::get_singleton()->save_editor_layout_delayed();
+}
+
+void InspectorDock::_update_pinned_object() {
+	if (!pinned_inspector) {
+		return;
+	}
+
+	Object *object = ObjectDB::get_instance(pinned_object_id);
+	const Node *node = Object::cast_to<Node>(object);
+	const bool in_other_scene = node && !node->is_inside_tree() && EditorNode::get_editor_data().is_node_in_edited_scenes(node);
+	if (!object || (node && !node->is_inside_tree() && !in_other_scene)) {
+		_unpin_object();
+		return;
+	}
+
+	if (in_other_scene) {
+		object = nullptr;
+	}
+	pinned_inspector->edit(object);
+	_update_object(object);
+
+	if (in_other_scene) {
+		_set_info(TTR("Node in another scene."), TTR("Switch back to the scene of the pinned node to edit it, or unpin it to edit the selected object."), false);
+	}
+}
+
+void InspectorDock::_property_keyed(const String &p_property, const Variant &p_value, bool p_advance) {
+	// A null value would be dropped by emit_signal(), so use the pointer call which preserves it.
+	const Variant args[3] = { p_property, p_value, p_advance };
+	const Variant *argp[3] = { &args[0], &args[1], &args[2] };
+	get_inspector_singleton()->emit_signalp(SNAME("property_keyed"), argp, 3);
+}
+
+void InspectorDock::_object_id_selected(ObjectID p_id) {
+	get_inspector_singleton()->emit_signal(SNAME("object_id_selected"), p_id);
+}
+
+void InspectorDock::save_layout_to_config(Ref<ConfigFile> &p_layout, const String &p_section) const {
+	// Pinned nodes aren't saved, because their scene may not be opened next time.
+	const bool can_save = pinned_resource.is_valid() && pinned_resource->get_path().is_resource_file();
+	p_layout->set_value(p_section, "pinned_resource", can_save ? Variant(pinned_resource->get_path()) : Variant());
+}
+
+void InspectorDock::load_layout_from_config(const Ref<ConfigFile> &p_layout, const String &p_section) {
+	const String path = p_layout->get_value(p_section, "pinned_resource", String());
+	if (path.is_empty() || !ResourceLoader::exists(path)) {
+		return;
+	}
+	const Ref<Resource> resource = ResourceLoader::load(path);
+	if (resource.is_valid()) {
+		_pin_object(resource.ptr());
+	}
+}
+
+void InspectorDock::_set_property_name_style(EditorPropertyNameProcessor::Style p_style) {
+	property_name_style = p_style;
+	inspector->set_property_name_style(property_name_style);
+	if (pinned_inspector) {
+		pinned_inspector->set_property_name_style(property_name_style);
 	}
 }
 
@@ -721,7 +967,7 @@ void InspectorDock::shortcut_input(const Ref<InputEvent> &p_event) {
 		return;
 	}
 
-	if (!is_visible() || !inspector->get_rect().has_point(inspector->get_local_mouse_position())) {
+	if (!is_visible() || !inspector_container->get_rect().has_point(inspector_container->get_local_mouse_position())) {
 		return;
 	}
 
@@ -745,10 +991,16 @@ void InspectorDock::shortcut_input(const Ref<InputEvent> &p_event) {
 }
 
 InspectorDock::InspectorDock(EditorData &p_editor_data) {
-	singleton = this;
-	set_name(TTRC("Inspector"));
+	docks.push_back(this);
+	if (!singleton) {
+		singleton = this;
+		set_name(TTRC("Inspector"));
+		set_dock_shortcut(ED_SHORTCUT_AND_COMMAND("docks/open_inspector", TTRC("Open Inspector Dock")));
+	} else {
+		set_name("Inspector" + itos(docks.size()));
+		set_layout_key(get_name());
+	}
 	set_icon_name("AnimationTrackList");
-	set_dock_shortcut(ED_SHORTCUT_AND_COMMAND("docks/open_inspector", TTRC("Open Inspector Dock")));
 	set_default_slot(EditorDock::DOCK_SLOT_RIGHT_UL);
 
 	VBoxContainer *main_vb = memnew(VBoxContainer);
@@ -785,10 +1037,21 @@ InspectorDock::InspectorDock(EditorData &p_editor_data) {
 	button_hb->add_child(forward_button);
 	forward_button->connect(SceneStringName(pressed), callable_mp(this, &InspectorDock::_edit_forward));
 
-	object_selector = memnew(EditorObjectSelector(EditorNode::get_singleton()->get_editor_selection_history()));
+	object_selector = memnew(EditorObjectSelector);
 	object_selector->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	object_selector->set_theme_type_variation("FlatMenuButton");
 	general_options_hb->add_child(object_selector);
+
+	pin_button = memnew(Button);
+	pin_button->set_flat(false);
+	pin_button->set_theme_type_variation("FlatMenuButton");
+	pin_button->set_toggle_mode(true);
+	pin_button->set_tooltip_text(TTRC("Keep displaying this object when another one is selected."));
+	pin_button->set_accessibility_name(TTRC("Pin Object"));
+	pin_button->set_focus_mode(Control::FOCUS_ACCESSIBILITY);
+	pin_button->set_disabled(true);
+	pin_button->connect(SceneStringName(toggled), callable_mp(this, &InspectorDock::_pin_toggled));
+	general_options_hb->add_child(pin_button);
 
 	resource_save_button = memnew(Button);
 	resource_save_button->set_flat(false);
@@ -830,10 +1093,21 @@ InspectorDock::InspectorDock(EditorData &p_editor_data) {
 	resource_extra_popup->set_item_disabled(-1, true);
 	resource_extra_popup->connect(SceneStringName(id_pressed), callable_mp(this, &InspectorDock::_menu_option));
 
-	new_resource_dialog = memnew(CreateDialog);
-	EditorNode::get_singleton()->get_gui_base()->add_child(new_resource_dialog);
-	new_resource_dialog->set_base_type("Resource");
-	new_resource_dialog->connect("create", callable_mp(this, &InspectorDock::_resource_created));
+	if (this == singleton) {
+		new_resource_dialog = memnew(CreateDialog);
+		EditorNode::get_singleton()->get_gui_base()->add_child(new_resource_dialog);
+		new_resource_dialog->set_base_type("Resource");
+		new_resource_dialog->connect("create", callable_mp(this, &InspectorDock::_resource_created));
+
+		load_resource_dialog = memnew(EditorFileDialog);
+		EditorNode::get_singleton()->get_gui_base()->add_child(load_resource_dialog);
+		load_resource_dialog->set_current_dir("res://");
+		load_resource_dialog->connect("file_selected", callable_mp(this, &InspectorDock::_resource_file_selected));
+	} else {
+		// These dialogs are slow to create and change the selection anyway, so share them.
+		new_resource_dialog = singleton->new_resource_dialog;
+		load_resource_dialog = singleton->load_resource_dialog;
+	}
 
 	HBoxContainer *property_tools_hb = memnew(HBoxContainer);
 	main_vb->add_child(property_tools_hb);
@@ -883,25 +1157,28 @@ InspectorDock::InspectorDock(EditorData &p_editor_data) {
 	info_dialog->set_flag(Window::FLAG_RESIZE_DISABLED, true);
 	EditorNode::get_singleton()->get_gui_base()->add_child(info_dialog);
 
-	load_resource_dialog = memnew(EditorFileDialog);
-	main_vb->add_child(load_resource_dialog);
-	load_resource_dialog->set_current_dir("res://");
-	load_resource_dialog->connect("file_selected", callable_mp(this, &InspectorDock::_resource_file_selected));
+	inspector_container = memnew(MarginContainer);
+	main_vb->add_child(inspector_container);
+	inspector_container->set_theme_type_variation("NoBorderBottomPanel");
+	inspector_container->set_v_size_flags(Control::SIZE_EXPAND_FILL);
 
-	MarginContainer *mc = memnew(MarginContainer);
-	main_vb->add_child(mc);
-	mc->set_theme_type_variation("NoBorderBottomPanel");
-	mc->set_v_size_flags(Control::SIZE_EXPAND_FILL);
-
-	inspector = EditorInspector::create_default_inspector(search);
-	mc->add_child(inspector);
-	inspector->connect("resource_selected", callable_mp(this, &InspectorDock::_resource_selected));
+	inspector = _create_inspector();
+	if (this != singleton) {
+		// Behave like the main inspector, which the rest of the editor is connected to.
+		get_inspector_singleton()->connect("edited_object_changed", callable_mp(this, &InspectorDock::_follow_selection));
+		inspector->connect("property_keyed", callable_mp(this, &InspectorDock::_property_keyed));
+		inspector->connect("object_id_selected", callable_mp(this, &InspectorDock::_object_id_selected));
+	}
 
 	FileSystemDock::get_singleton()->connect("files_moved", callable_mp(this, &InspectorDock::_files_moved));
+	FileSystemDock::get_singleton()->connect("resource_removed", callable_mp(this, &InspectorDock::_resource_removed));
 
 	set_process_shortcut_input(true);
 }
 
 InspectorDock::~InspectorDock() {
-	singleton = nullptr;
+	docks.erase(this);
+	if (singleton == this) {
+		singleton = nullptr;
+	}
 }

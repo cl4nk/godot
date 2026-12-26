@@ -637,7 +637,7 @@ void EditorNode::_update_from_settings() {
 
 void EditorNode::_gdextensions_reloaded() {
 	// In case the developer is inspecting an object that will be changed by the reload.
-	InspectorDock::get_inspector_singleton()->update_tree();
+	InspectorDock::update_inspectors();
 
 	// Reload script editor to revalidate GDScript if classes are added or removed.
 	ScriptEditor::get_singleton()->reload_scripts(true);
@@ -1743,9 +1743,7 @@ void EditorNode::_update_undo_redo_allowed() {
 }
 
 void EditorNode::_node_renamed() {
-	if (InspectorDock::get_inspector_singleton()) {
-		InspectorDock::get_inspector_singleton()->update_tree();
-	}
+	InspectorDock::update_inspectors();
 }
 
 void EditorNode::_open_command_palette() {
@@ -3222,13 +3220,6 @@ void EditorNode::_edit_current(bool p_skip_foreign, bool p_skip_inspector_update
 	bool is_resource = Object::cast_to<Resource>(current_obj);
 	bool is_node = Object::cast_to<Node>(current_obj);
 
-	String editable_info; // None by default.
-	bool info_is_warning = false;
-
-	if (current_obj->call(SNAME("_is_read_only")).operator bool()) {
-		editable_info = TTR("This object is marked as read-only, so it's not editable.");
-	}
-
 	if (is_resource) {
 		Resource *current_res = Object::cast_to<Resource>(current_obj);
 		ERR_FAIL_NULL(current_res);
@@ -3241,25 +3232,6 @@ void EditorNode::_edit_current(bool p_skip_foreign, bool p_skip_inspector_update
 			InspectorDock::get_singleton()->update(nullptr);
 			EditorDebuggerNode::get_singleton()->clear_remote_tree_selection();
 			ImportDock::get_singleton()->set_edit_path(current_res->get_path());
-		}
-
-		int subr_idx = current_res->get_path().find("::");
-		if (subr_idx != -1) {
-			String base_path = current_res->get_path().substr(0, subr_idx);
-			if (FileAccess::exists(base_path + ".import")) {
-				if (!base_path.is_resource_file()) {
-					if (get_edited_scene() && get_edited_scene()->get_scene_file_path() == base_path) {
-						info_is_warning = true;
-					}
-				}
-				editable_info = TTR("This resource belongs to a scene that was imported, so it's not editable.\nPlease read the documentation relevant to importing scenes to better understand this workflow.");
-			} else if ((!get_edited_scene() || get_edited_scene()->get_scene_file_path() != base_path) && ResourceLoader::get_resource_type(base_path) == "PackedScene") {
-				editable_info = TTR("This resource belongs to a scene that was instantiated or inherited.\nChanges to it must be made inside the original scene.");
-			}
-		} else if (current_res->get_path().is_resource_file()) {
-			if (FileAccess::exists(current_res->get_path() + ".import")) {
-				editable_info = TTR("This resource was imported, so it's not editable. Change its settings in the import panel and then re-import.");
-			}
 		}
 	} else if (is_node) {
 		Node *current_node = Object::cast_to<Node>(current_obj);
@@ -3279,14 +3251,6 @@ void EditorNode::_edit_current(bool p_skip_foreign, bool p_skip_inspector_update
 			InspectorDock::get_singleton()->update(nullptr);
 		}
 		EditorDebuggerNode::get_singleton()->clear_remote_tree_selection();
-
-		if (get_edited_scene() && !get_edited_scene()->get_scene_file_path().is_empty()) {
-			String source_scene = get_edited_scene()->get_scene_file_path();
-			if (FileAccess::exists(source_scene + ".import")) {
-				editable_info = TTR("This scene was imported, so changes to it won't be kept.\nInstantiating or inheriting it will allow you to make changes to it.\nPlease read the documentation relevant to importing scenes to better understand this workflow.");
-				info_is_warning = true;
-			}
-		}
 	} else {
 		Node *selected_node = nullptr;
 
@@ -3328,11 +3292,6 @@ void EditorNode::_edit_current(bool p_skip_foreign, bool p_skip_inspector_update
 		SceneTreeDock::get_singleton()->set_selection(multi_nodes);
 		InspectorDock::get_singleton()->update(nullptr);
 	}
-
-	InspectorDock::get_singleton()->set_info(
-			info_is_warning ? TTR("Changes may be lost!") : TTR("This object is read-only."),
-			editable_info,
-			info_is_warning);
 
 	Object *editor_owner = (is_node || current_obj->is_class("MultiNodeEdit")) ? (Object *)SceneTreeDock::get_singleton() : is_resource ? (Object *)InspectorDock::get_inspector_singleton()
 																																		: (Object *)this;
@@ -4919,7 +4878,7 @@ void EditorNode::soft_reload_edited_scene() {
 	}
 
 	editor_data.reload_scene_from_memory(idx, true);
-	InspectorDock::get_inspector_singleton()->update_tree();
+	InspectorDock::update_inspectors();
 
 	if (!scene_path.is_empty()) {
 		editor_folding.load_scene_folding(editor_data.get_edited_scene_root(idx), scene_path);
@@ -5154,7 +5113,7 @@ Error EditorNode::open_scene(const String &p_scene, bool p_ignore_broken_deps, b
 	_set_current_scene_nocheck(current_scene_idx, ignore_state);
 	if (editor_data.get_edited_scene_count() == 1) {
 		// When opening the first scene, the [empty] scene history is discarded, which may invalidate inspected object.
-		InspectorDock::get_inspector_singleton()->cleanup_object();
+		InspectorDock::cleanup_objects();
 	}
 
 	// When editor plugins load in, they might use node transforms during their own setup, so make sure they're up to date.
@@ -9436,8 +9395,13 @@ EditorNode::EditorNode() {
 	get_project_settings()->connect_filesystem_dock_signals(filesystem_dock);
 	editor_dock_manager->add_dock(filesystem_dock);
 
-	memnew(InspectorDock(editor_data));
-	editor_dock_manager->add_dock(InspectorDock::get_singleton());
+	for (int i = 0; i < InspectorDock::MAX_DOCKS; i++) {
+		InspectorDock *inspector_dock = memnew(InspectorDock(editor_data));
+		editor_dock_manager->add_dock(inspector_dock);
+		if (inspector_dock != InspectorDock::get_singleton()) {
+			inspector_dock->close();
+		}
+	}
 
 	memnew(SignalsDock);
 	editor_dock_manager->add_dock(SignalsDock::get_singleton());
@@ -9869,10 +9833,21 @@ EditorNode::EditorNode() {
 		default_layout->set_value(docks_section, DockTabContainer::get_config_key(EditorDock::DOCK_SLOT_LEFT_BR) + "_selected_tab_idx", 0);
 	}
 	{
-		const String inspector_key = InspectorDock::get_singleton()->get_effective_layout_key();
+		String inspector_keys;
+		Array closed_docks;
+		for (const InspectorDock *inspector_dock : InspectorDock::get_docks()) {
+			const String inspector_key = inspector_dock->get_effective_layout_key();
+			if (inspector_dock == InspectorDock::get_singleton()) {
+				inspector_keys = inspector_key;
+			} else {
+				inspector_keys += "," + inspector_key;
+				closed_docks.push_back(inspector_key);
+			}
+		}
 		const String signals_key = SignalsDock::get_singleton()->get_effective_layout_key();
 		const String groups_key = GroupsDock::get_singleton()->get_effective_layout_key();
-		default_layout->set_value(docks_section, DockTabContainer::get_config_key(EditorDock::DOCK_SLOT_RIGHT_UL), vformat("%s,%s,%s", inspector_key, signals_key, groups_key));
+		default_layout->set_value(docks_section, DockTabContainer::get_config_key(EditorDock::DOCK_SLOT_RIGHT_UL), vformat("%s,%s,%s", inspector_keys, signals_key, groups_key));
+		default_layout->set_value(docks_section, "dock_closed", closed_docks);
 		default_layout->set_value(docks_section, DockTabContainer::get_config_key(EditorDock::DOCK_SLOT_RIGHT_UL) + "_selected_tab_idx", 0);
 	}
 	{

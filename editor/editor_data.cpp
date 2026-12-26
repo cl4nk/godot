@@ -692,7 +692,7 @@ void EditorData::remove_scene(int p_idx) {
 	}
 	edited_scene.remove_at(p_idx);
 	// Removing scene also removes its editing history, which might invalidate the edited object.
-	InspectorDock::get_inspector_singleton()->cleanup_object();
+	InspectorDock::cleanup_objects();
 }
 
 void EditorData::set_scene_root(int p_idx, Node *p_root) {
@@ -858,6 +858,15 @@ void EditorData::set_edited_scene_root(Node *p_root) {
 
 int EditorData::get_edited_scene_count() const {
 	return edited_scene.size();
+}
+
+bool EditorData::is_node_in_edited_scenes(const Node *p_node) const {
+	for (const EditedScene &scene : edited_scene) {
+		if (scene.root && (scene.root == p_node || scene.root->is_ancestor_of(p_node))) {
+			return true;
+		}
+	}
+	return false;
 }
 
 Vector<EditorData::EditedScene> EditorData::get_edited_scenes() const {

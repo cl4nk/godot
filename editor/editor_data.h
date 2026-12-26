@@ -209,6 +209,7 @@ public:
 	int get_edited_scene_from_path(const String &p_path) const;
 	Node *get_edited_scene_root(int p_idx = -1);
 	int get_edited_scene_count() const;
+	bool is_node_in_edited_scenes(const Node *p_node) const;
 	Vector<EditedScene> get_edited_scenes() const;
 
 	String get_scene_title(int p_idx, bool p_always_strip_extension = false) const;
