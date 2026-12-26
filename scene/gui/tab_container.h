@@ -152,8 +152,6 @@ private:
 	void _on_tab_visibility_changed(Control *p_child);
 
 	Variant _get_drag_data_fw(const Point2 &p_point, Control *p_from_control);
-	bool _can_drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from_control) const;
-	void _drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from_control);
 	void _drag_move_tab(int p_from_index, int p_to_index);
 	void _drag_move_tab_from(TabBar *p_from_tabbar, int p_from_index, int p_to_index);
 
@@ -163,6 +161,9 @@ private:
 	Size2 _get_minimum_size(bool p_use_desired_sizes) const;
 
 protected:
+	virtual bool _can_drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from_control) const;
+	virtual void _drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from_control);
+
 	bool _set(const StringName &p_name, const Variant &p_value) { return property_helper.property_set_value(p_name, p_value); }
 	bool _get(const StringName &p_name, Variant &r_ret) const { return property_helper.property_get_value(p_name, r_ret); }
 	void _get_property_list(List<PropertyInfo> *p_list) const;

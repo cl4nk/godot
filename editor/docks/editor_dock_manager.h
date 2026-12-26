@@ -161,6 +161,7 @@ public:
 	void set_dock_pinned(EditorDock *p_dock, bool p_pinned);
 	void close_dock(EditorDock *p_dock);
 	void open_dock(EditorDock *p_dock, bool p_set_current = true);
+	void open_dock_in_slot(EditorDock *p_dock, int p_slot, int p_tab_index, bool p_set_current = true);
 	void focus_dock(EditorDock *p_dock);
 	void force_focus_dock(EditorDock *p_dock); // Ignore can_switch_dock().
 	void make_dock_floating(EditorDock *p_dock);

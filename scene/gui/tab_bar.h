@@ -311,6 +311,8 @@ public:
 	void set_tab_pinned(int p_tab, bool p_pinned);
 	bool is_tab_pinned(int p_tab) const;
 	int clamp_index_to_pinned_tabs(int p_index, bool p_pinned, int p_ignored_tab = -1) const;
+	// Returns the index of a new tab dropped at the given point.
+	int get_drop_index(const Point2 &p_point, bool p_pinned = false) const;
 
 	void set_tab_hidden(int p_tab, bool p_hidden);
 	bool is_tab_hidden(int p_tab) const;

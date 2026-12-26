@@ -2081,6 +2081,23 @@ Point2 TabBar::_clamp_drop_point(const Point2 &p_point, bool p_pinned) const {
 	return Point2(p_pinned != rtl ? MIN(p_point.x, edge) : MAX(p_point.x, edge), p_point.y);
 }
 
+int TabBar::get_drop_index(const Point2 &p_point, bool p_pinned) const {
+	const Point2 drop_point = _clamp_drop_point(p_point, p_pinned);
+	int index = (p_point == Vector2(Math::INF, Math::INF)) ? current : get_closest_tab_idx_to_point(drop_point);
+
+	// Drop the new tab to the left or right depending on where the target tab is being hovered.
+	if (index != -1) {
+		Rect2 tab_rect = get_tab_rect(index);
+		if (is_layout_rtl() ^ (drop_point.x > tab_rect.position.x + tab_rect.size.width / 2)) {
+			index += 1;
+		}
+	} else {
+		index = tabs.is_empty() || (is_layout_rtl() ^ (drop_point.x < get_tab_rect(0).position.x)) ? 0 : get_tab_count();
+	}
+
+	return clamp_index_to_pinned_tabs(index, p_pinned);
+}
+
 void TabBar::_handle_drop_data(const String &p_type, const Point2 &p_point, const Variant &p_data, const Callable &p_move_tab_callback, const Callable &p_move_tab_from_other_callback) {
 	Dictionary d = p_data;
 	if (d.get("type", "").operator String() != "tab") {
@@ -2133,18 +2150,7 @@ void TabBar::_handle_drop_data(const String &p_type, const Point2 &p_point, cons
 					return;
 				}
 
-				// Drop the new tab to the left or right depending on where the target tab is being hovered.
-				if (hover_now != -1) {
-					Rect2 tab_rect = get_tab_rect(hover_now);
-					if (is_layout_rtl() ^ (drop_point.x > tab_rect.position.x + tab_rect.size.width / 2)) {
-						hover_now += 1;
-					}
-				} else {
-					hover_now = tabs.is_empty() || (is_layout_rtl() ^ (drop_point.x < get_tab_rect(0).position.x)) ? 0 : get_tab_count();
-				}
-
-				hover_now = clamp_index_to_pinned_tabs(hover_now, tab_pinned);
-				p_move_tab_from_other_callback.call(from_tabs, tab_from_id, hover_now);
+				p_move_tab_from_other_callback.call(from_tabs, tab_from_id, get_drop_index(p_point, tab_pinned));
 			}
 		}
 	}

@@ -4010,9 +4010,7 @@ void FileSystemDock::_inspect_selected_file(const String &p_path, bool p_from_tr
 		return;
 	}
 
-	// Scenes and scripts have their own editors, and can be slow to load.
-	const String type = ResourceLoader::get_resource_type(p_path);
-	if (type.is_empty() || ClassDB::is_parent_class(type, "PackedScene") || ClassDB::is_parent_class(type, "Script")) {
+	if (!InspectorDock::can_inspect_type(EditorFileSystem::get_singleton()->get_file_type(p_path))) {
 		return;
 	}
 

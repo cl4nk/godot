@@ -90,6 +90,9 @@ protected:
 
 	void _notification(int p_what);
 
+	virtual bool _can_drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from_control) const override;
+	virtual void _drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from_control) override;
+
 public:
 	enum class TabStyle {
 		TEXT_ONLY,

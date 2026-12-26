@@ -37,11 +37,13 @@
 #include "core/object/class_db.h"
 #include "editor/debugger/editor_debugger_inspector.h"
 #include "editor/debugger/editor_debugger_node.h"
+#include "editor/docks/editor_dock_manager.h"
 #include "editor/docks/filesystem_dock.h"
 #include "editor/editor_main_screen.h"
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
 #include "editor/editor_undo_redo_manager.h"
+#include "editor/file_system/editor_file_system.h"
 #include "editor/gui/editor_file_dialog.h"
 #include "editor/gui/editor_object_selector.h"
 #include "editor/gui/editor_toaster.h"
@@ -780,6 +782,51 @@ void InspectorDock::set_keying(bool p_active) {
 	}
 }
 
+bool InspectorDock::can_inspect_type(const StringName &p_type) {
+	return ClassDB::is_parent_class(p_type, "Resource") && !ClassDB::is_parent_class(p_type, "PackedScene") && !ClassDB::is_parent_class(p_type, "Script") && p_type != SNAME("TextFile");
+}
+
+bool InspectorDock::can_inspect_dragged_data(const Variant &p_data) {
+	const Dictionary drag_data = p_data;
+	const String type = drag_data.get("type", "");
+	if (type == "resource") {
+		const Ref<Resource> resource = drag_data["resource"];
+		return resource.is_valid() && can_inspect_type(resource->get_class_name());
+	}
+	if (type == "files") {
+		const Vector<String> files = drag_data["files"];
+		return files.size() == 1 && can_inspect_type(EditorFileSystem::get_singleton()->get_file_type(files[0]));
+	}
+	return false;
+}
+
+void InspectorDock::inspect_dragged_data(const Variant &p_data, int p_dock_slot, int p_tab_index) {
+	ERR_FAIL_COND(!can_inspect_dragged_data(p_data));
+
+	InspectorDock *closed_dock = nullptr;
+	for (InspectorDock *dock : docks) {
+		if (!dock->is_dock_open()) {
+			closed_dock = dock;
+			break;
+		}
+	}
+	if (!closed_dock) {
+		EditorToaster::get_singleton()->popup_str(TTR("All the Inspector docks are already open. Close one of them to inspect another resource."), EditorToaster::SEVERITY_WARNING);
+		return;
+	}
+
+	const Dictionary drag_data = p_data;
+	Ref<Resource> resource = drag_data.get("resource", Variant());
+	if (resource.is_null()) {
+		const Vector<String> files = drag_data["files"];
+		resource = ResourceLoader::load(files[0]);
+	}
+	ERR_FAIL_COND(resource.is_null());
+
+	closed_dock->_pin_object(resource.ptr());
+	EditorDockManager::get_singleton()->open_dock_in_slot(closed_dock, p_dock_slot, p_tab_index);
+}
+
 EditorInspector *InspectorDock::_create_inspector() {
 	EditorInspector *new_inspector = EditorInspector::create_default_inspector(search);
 	inspector_container->add_child(new_inspector);
@@ -800,6 +847,7 @@ void InspectorDock::_follow_selection() {
 void InspectorDock::_pin_toggled(bool p_pinned) {
 	if (p_pinned) {
 		_pin_object(_get_current_object());
+		callable_mp(pinned_inspector, &EditorInspector::set_scroll_offset).call_deferred(inspector->get_scroll_offset());
 	} else {
 		_unpin_object();
 	}
@@ -820,7 +868,6 @@ void InspectorDock::_pin_object(Object *p_object) {
 	}
 	pin_button->set_pressed_no_signal(true);
 	_update_pinned_object();
-	callable_mp(pinned_inspector, &EditorInspector::set_scroll_offset).call_deferred(inspector->get_scroll_offset());
 
 	EditorNode::get_singleton()->save_editor_layout_delayed();
 }

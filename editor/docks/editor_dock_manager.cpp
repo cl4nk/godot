@@ -736,9 +736,6 @@ void EditorDockManager::open_dock(EditorDock *p_dock, bool p_set_current) {
 		return;
 	}
 
-	p_dock->is_open = true;
-	p_dock->closed_by_user = false;
-
 	// Open dock to its previous location.
 	if (p_dock->dock_slot_index != EditorDock::DOCK_SLOT_NONE) {
 		DockTabContainer *slot = dock_slots[p_dock->dock_slot_index];
@@ -747,11 +744,22 @@ void EditorDockManager::open_dock(EditorDock *p_dock, bool p_set_current) {
 			tab_index = slot->get_tab_count();
 		}
 
-		_move_dock(p_dock, slot, tab_index, p_set_current && slot->can_switch_dock());
+		open_dock_in_slot(p_dock, p_dock->dock_slot_index, tab_index, p_set_current && slot->can_switch_dock());
 	} else {
+		p_dock->is_open = true;
+		p_dock->closed_by_user = false;
 		_open_dock_in_window(p_dock, true, true);
-		return;
 	}
+}
+
+void EditorDockManager::open_dock_in_slot(EditorDock *p_dock, int p_slot, int p_tab_index, bool p_set_current) {
+	ERR_FAIL_NULL(p_dock);
+	ERR_FAIL_INDEX(p_slot, EditorDock::DOCK_SLOT_MAX);
+	ERR_FAIL_COND_MSG(!all_docks.has(p_dock), vformat("Cannot open unknown dock '%s'.", p_dock->get_display_title()));
+
+	p_dock->is_open = true;
+	p_dock->closed_by_user = false;
+	_move_dock(p_dock, dock_slots[p_slot], p_tab_index, p_set_current);
 
 	_update_layout();
 }

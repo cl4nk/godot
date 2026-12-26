@@ -33,6 +33,7 @@
 #include "core/object/callable_mp.h"
 #include "editor/docks/editor_dock.h"
 #include "editor/docks/editor_dock_manager.h"
+#include "editor/docks/inspector_dock.h"
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
 #include "editor/settings/editor_settings.h"
@@ -243,6 +244,21 @@ void DockTabContainer::_notification(int p_what) {
 	if (p_what == NOTIFICATION_POSTINITIALIZE) {
 		connect("pre_popup_pressed", callable_mp(this, &DockTabContainer::_pre_popup).bind(Size2i()));
 		connect("child_order_changed", callable_mp(this, &DockTabContainer::update_visibility));
+	}
+}
+
+bool DockTabContainer::_can_drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from_control) const {
+	if (TabContainer::_can_drop_data_fw(p_point, p_data, p_from_control)) {
+		return true;
+	}
+	return (InspectorDock::get_singleton()->get_available_layouts() & layout) && InspectorDock::can_inspect_dragged_data(p_data);
+}
+
+void DockTabContainer::_drop_data_fw(const Point2 &p_point, const Variant &p_data, Control *p_from_control) {
+	if (InspectorDock::can_inspect_dragged_data(p_data)) {
+		InspectorDock::inspect_dragged_data(p_data, dock_slot, get_tab_bar()->get_drop_index(p_point));
+	} else {
+		TabContainer::_drop_data_fw(p_point, p_data, p_from_control);
 	}
 }
 

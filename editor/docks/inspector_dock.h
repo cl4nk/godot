@@ -177,6 +177,12 @@ public:
 	static void cleanup_objects();
 	static void set_keying(bool p_active);
 
+	// Scenes and scripts have their own editors, and can be slow to load.
+	static bool can_inspect_type(const StringName &p_type);
+	static bool can_inspect_dragged_data(const Variant &p_data);
+	// Opens another dock at the given place, and pins the dragged resource to it.
+	static void inspect_dragged_data(const Variant &p_data, int p_dock_slot, int p_tab_index);
+
 protected:
 	static void _bind_methods();
 	void _notification(int p_what);
