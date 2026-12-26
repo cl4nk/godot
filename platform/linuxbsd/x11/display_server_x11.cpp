@@ -6282,7 +6282,8 @@ Error DisplayServerX11::embed_process(DisplayServerEnums::WindowID p_window, Pro
 		}
 	}
 
-	if (ep->visible != p_visible) {
+	// The process may show its window again while it starts, so always hide it when needed.
+	if (!ep->visible || !p_visible) {
 		if (p_visible) {
 			XMapWindow(x11_display, ep->process_window);
 		} else {

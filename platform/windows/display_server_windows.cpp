@@ -2032,15 +2032,11 @@ void DisplayServerWindows::_set_window_cloaked(DisplayServerEnums::WindowID p_id
 }
 
 void DisplayServerWindows::_window_first_frame_drawn(DisplayServerEnums::WindowID p_id) {
-	_THREAD_SAFE_METHOD_
-
 	// The window may have been closed in the meantime.
-	if (!windows.has(p_id)) {
-		return;
+	if (windows.has(p_id)) {
+		DwmFlush(); // Wait for the frame to reach the compositor.
+		_set_window_cloaked(p_id, false);
 	}
-
-	DwmFlush(); // Wait for the frame to reach the compositor.
-	_set_window_cloaked(p_id, false);
 }
 
 void DisplayServerWindows::show_window(DisplayServerEnums::WindowID p_id) {
@@ -2054,7 +2050,7 @@ void DisplayServerWindows::show_window(DisplayServerEnums::WindowID p_id) {
 	}
 	wd.initialized = true;
 
-	// Windows displays a new window as a black rectangle until its first frame is drawn, so keep menus and tooltips hidden until then.
+	// A new window is displayed as a black rectangle until its first frame is drawn, keep menus and tooltips hidden until then.
 	if (p_id != DisplayServerEnums::MAIN_WINDOW_ID && (wd.no_focus || wd.is_popup) && RenderingServer::get_singleton()->is_render_loop_enabled()) {
 		_set_window_cloaked(p_id, true);
 		RenderingServer::get_singleton()->request_frame_drawn_callback(callable_mp(this, &DisplayServerWindows::_window_first_frame_drawn).bind(p_id));
@@ -3800,7 +3796,8 @@ Error DisplayServerWindows::embed_process(DisplayServerEnums::WindowID p_window,
 	// Use HWND_BOTTOM to prevent reordering of the embedded window over another popup.
 	SetWindowPos(ep->window_handle, HWND_BOTTOM, adjusted_rect.position.x, adjusted_rect.position.y, adjusted_rect.size.x, adjusted_rect.size.y, SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
 
-	if (ep->is_visible != p_visible) {
+	// The process may show its window again while it starts, so always hide it when needed.
+	if (!ep->is_visible || !p_visible) {
 		if (p_visible) {
 			ShowWindow(ep->window_handle, SW_SHOWNA);
 		} else {

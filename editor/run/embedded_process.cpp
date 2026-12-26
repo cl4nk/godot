@@ -288,7 +288,7 @@ void EmbeddedProcess::_timer_update_embedded_process_timeout() {
 		// resized parent to siblings controls that can affect global position.
 		Rect2i new_global_rect = get_global_rect();
 		bool new_can_show_process = _can_show_process();
-		if (last_global_rect != new_global_rect || last_can_show_process != new_can_show_process) {
+		if (last_global_rect != new_global_rect || !last_can_show_process || !new_can_show_process) {
 			last_global_rect = new_global_rect;
 			last_can_show_process = new_can_show_process;
 			queue_update_embedded_process();
@@ -301,8 +301,9 @@ void EmbeddedProcess::_update_embedded_process() {
 		return;
 	}
 
+	bool can_show_process = _can_show_process();
 	bool must_grab_focus = false;
-	bool focus = has_focus();
+	bool focus = can_show_process && has_focus();
 	if (last_updated_embedded_process_focused != focus) {
 		if (focus) {
 			must_grab_focus = true;
@@ -310,7 +311,7 @@ void EmbeddedProcess::_update_embedded_process() {
 		last_updated_embedded_process_focused = focus;
 	}
 
-	DisplayServer::get_singleton()->embed_process(window->get_window_id(), current_process_id, get_screen_embedded_window_rect(), _can_show_process(), must_grab_focus);
+	DisplayServer::get_singleton()->embed_process(window->get_window_id(), current_process_id, get_screen_embedded_window_rect(), can_show_process, must_grab_focus);
 }
 
 void EmbeddedProcess::_timer_embedding_timeout() {
