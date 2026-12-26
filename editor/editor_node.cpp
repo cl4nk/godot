@@ -169,6 +169,7 @@
 #include "scene/gui/panel.h"
 #include "scene/gui/popup.h"
 #include "scene/gui/rich_text_label.h"
+#include "scene/gui/scroll_container.h"
 #include "scene/gui/split_container.h"
 #include "scene/gui/tab_container.h"
 #include "scene/main/scene_tree.h"
@@ -9092,8 +9093,15 @@ EditorNode::EditorNode() {
 	scene_tabs->add_extra_button(distraction_free);
 	distraction_free->connect(SceneStringName(pressed), callable_mp(this, &EditorNode::_toggle_distraction_free_mode));
 
+	// Let the main screen scroll when there isn't enough room, instead of pushing the bottom of the editor out of the window.
+	ScrollContainer *main_screen_scroll = memnew(ScrollContainer);
+	main_screen_scroll->set_horizontal_scroll_mode(ScrollContainer::SCROLL_MODE_DISABLED);
+	main_screen_scroll->set_v_size_flags(Control::SIZE_EXPAND_FILL);
+	srt->add_child(main_screen_scroll);
+
 	editor_main_screen = memnew(EditorMainScreen);
-	srt->add_child(editor_main_screen);
+	main_screen_scroll->set_custom_minimum_size(editor_main_screen->get_custom_minimum_size());
+	main_screen_scroll->add_child(editor_main_screen);
 	title_bar->set_center_control(editor_main_screen->get_internal_container());
 
 	editor_dock_manager->register_dock_slot(editor_main_screen);

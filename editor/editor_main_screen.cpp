@@ -185,6 +185,7 @@ EditorMainScreen::EditorMainScreen() :
 
 	set_theme_type_variation("MainScreenContainer");
 	set_custom_minimum_size(Size2(0, 80) * EDSCALE);
+	set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	set_v_size_flags(Control::SIZE_EXPAND_FILL);
 	set_draw_behind_parent(true);
 	get_tab_bar()->set_mouse_filter(Control::MOUSE_FILTER_PASS);
