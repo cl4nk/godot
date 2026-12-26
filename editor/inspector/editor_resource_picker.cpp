@@ -665,7 +665,17 @@ void EditorResourcePicker::set_create_options(Object *p_menu_node) {
 
 		_ensure_allowed_types();
 		HashSet<StringName> allowed_types(allowed_types_without_convert);
-		if (!allowed_types.is_empty()) {
+		if (allowed_types.is_empty()) {
+			return;
+		}
+
+		// A submenu is only useful when there is a choice.
+		PopupMenu *new_menu = edit_menu;
+		if (allowed_types.size() > 1) {
+			new_menu = _create_menu();
+			edit_menu->add_submenu_node_item(TTRC("New"), new_menu);
+			edit_menu->set_item_icon(-1, get_editor_theme_icon(SNAME("Add")));
+		} else {
 			edit_menu->add_separator(TTRC("New"));
 		}
 
@@ -689,20 +699,18 @@ void EditorResourcePicker::set_create_options(Object *p_menu_node) {
 
 			Ref<Texture2D> icon = EditorNode::get_singleton()->get_class_icon(t);
 			int id = TYPE_BASE_ID + idx;
-			edit_menu->add_icon_item(icon, t, id);
-			edit_menu->set_item_auto_translate_mode(-1, AUTO_TRANSLATE_MODE_DISABLED);
+			new_menu->add_icon_item(icon, t, id);
+			new_menu->set_item_auto_translate_mode(-1, AUTO_TRANSLATE_MODE_DISABLED);
 
 			HashMap<String, DocData::ClassDoc>::Iterator class_doc = EditorHelp::get_doc_data()->class_list.find(t);
 			if (class_doc) {
-				edit_menu->set_item_tooltip(-1, DTR(class_doc->value.brief_description));
+				new_menu->set_item_tooltip(-1, DTR(class_doc->value.brief_description));
 			}
 
 			idx++;
 		}
 
-		if (edit_menu->get_item_count()) {
-			edit_menu->add_separator();
-		}
+		edit_menu->add_separator();
 	}
 }
 
@@ -1284,16 +1292,21 @@ bool EditorResourcePicker::is_editable() const {
 	return editable;
 }
 
+PopupMenu *EditorResourcePicker::_create_menu() {
+	PopupMenu *menu = memnew(PopupMenu);
+	menu->set_search_bar_enabled(true);
+	menu->set_search_bar_min_item_count(10);
+	menu->add_theme_constant_override("icon_max_width", get_theme_constant(SNAME("class_icon_size"), EditorStringName(Editor)));
+	menu->connect(SceneStringName(id_pressed), callable_mp(this, &EditorResourcePicker::_edit_menu_cbk));
+	return menu;
+}
+
 void EditorResourcePicker::_ensure_resource_menu() {
 	if (edit_menu) {
 		return;
 	}
-	edit_menu = memnew(PopupMenu);
-	edit_menu->set_search_bar_enabled(true);
-	edit_menu->set_search_bar_min_item_count(10);
-	edit_menu->add_theme_constant_override("icon_max_width", get_theme_constant(SNAME("class_icon_size"), EditorStringName(Editor)));
+	edit_menu = _create_menu();
 	add_child(edit_menu);
-	edit_menu->connect(SceneStringName(id_pressed), callable_mp(this, &EditorResourcePicker::_edit_menu_cbk));
 	edit_menu->connect("popup_hide", callable_mp((BaseButton *)edit_button, &BaseButton::set_pressed).bind(false));
 }
 
