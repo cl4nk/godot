@@ -2449,7 +2449,16 @@ void GD_CLR_STDCALL CSharpScript::_try_add_raise_signal_tramp(CSharpScript *p_sc
 	}
 }
 
-void CSharpScript::_update_trampolines() {
+void CSharpScript::_ensure_trampolines() {
+	if (likely(!trampolines_outdated.is_set())) {
+		return;
+	}
+
+	MutexLock lock(trampolines_mutex);
+	if (!trampolines_outdated.is_set()) {
+		return; // Another thread updated them.
+	}
+
 	static_method_trampolines.clear();
 	method_trampolines.clear();
 	property_trampolines.clear();
@@ -2460,17 +2469,6 @@ void CSharpScript::_update_trampolines() {
 			&_try_add_method_tramp, &_try_add_property_tramp, &_try_add_raise_signal_tramp);
 
 	trampolines_outdated.clear();
-}
-
-void CSharpScript::_ensure_trampolines() {
-	if (likely(!trampolines_outdated.is_set())) {
-		return;
-	}
-
-	MutexLock lock(trampolines_mutex);
-	if (trampolines_outdated.is_set()) {
-		_update_trampolines();
-	}
 }
 
 // Extract information about the script using the mono class.
@@ -2495,7 +2493,7 @@ void CSharpScript::update_script_class_info(Ref<CSharpScript> p_script) {
 	// Compiling the trampolines is slow, and most scripts that aren't tools are never instantiated in the editor.
 	p_script->trampolines_outdated.set();
 	if (type_info.is_tool || ScriptServer::is_scripting_enabled() || !p_script->instances.is_empty()) {
-		p_script->_update_trampolines();
+		p_script->_ensure_trampolines();
 	}
 
 	p_script->rpc_config.clear();
