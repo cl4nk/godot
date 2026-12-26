@@ -882,11 +882,11 @@ TEST_CASE("[SceneTree][TabBar] layout and offset") {
 		CHECK_FALSE(tab_bar->get_offset_buttons_visible());
 		CHECK(tab_bar->get_tab_rect(0).position.x == 0);
 
-		// Resize tab bar to only be able to fit 2 tabs, which are placed between the buttons.
+		// Resize tab bar to only be able to fit 2 tabs. Only the button on the right is needed.
 		tab_bar->set_size(Size2(tab_rects[2].size.x + tab_rects[1].size.x + decrement_width + increment_width, all_tabs_size.y));
 		MessageQueue::get_singleton()->flush();
 		CHECK(tab_bar->get_offset_buttons_visible());
-		CHECK(tab_bar->get_tab_rect(0).position.x == decrement_width);
+		CHECK(tab_bar->get_tab_rect(0).position.x == 0);
 
 		// Scroll with the button on the right, then with the one on the left.
 		const Point2 previous_button = Point2(1, 1);
@@ -896,6 +896,11 @@ TEST_CASE("[SceneTree][TabBar] layout and offset") {
 		CHECK(tab_bar->get_tab_offset() == 1);
 		CHECK(tab_bar->get_tab_rect(1).position.x == decrement_width);
 
+		// The last tab is reached, so there is no button on the right anymore.
+		SEND_GUI_MOUSE_BUTTON_EVENT(next_button, MouseButton::LEFT, MouseButtonMask::LEFT, Key::NONE);
+		SEND_GUI_MOUSE_BUTTON_RELEASED_EVENT(next_button, MouseButton::LEFT, MouseButtonMask::NONE, Key::NONE);
+		CHECK(tab_bar->get_tab_offset() == 1);
+
 		SEND_GUI_MOUSE_BUTTON_EVENT(previous_button, MouseButton::LEFT, MouseButtonMask::LEFT, Key::NONE);
 		SEND_GUI_MOUSE_BUTTON_RELEASED_EVENT(previous_button, MouseButton::LEFT, MouseButtonMask::NONE, Key::NONE);
 		CHECK(tab_bar->get_tab_offset() == 0);
@@ -903,7 +908,9 @@ TEST_CASE("[SceneTree][TabBar] layout and offset") {
 		// Positions are mirrored in right-to-left layouts.
 		tab_bar->set_layout_direction(Control::LAYOUT_DIRECTION_RTL);
 		MessageQueue::get_singleton()->flush();
-		CHECK(tab_bar->get_tab_rect(0).get_end().x == tab_bar->get_size().x - increment_width);
+		CHECK(tab_bar->get_tab_rect(0).get_end().x == tab_bar->get_size().x);
+		tab_bar->set_tab_offset(1);
+		CHECK(tab_bar->get_tab_rect(1).get_end().x == tab_bar->get_size().x - increment_width);
 	}
 
 	SUBCASE("[TabBar] tab separation") {

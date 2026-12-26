@@ -231,6 +231,9 @@ private:
 	bool _select_previous_available(bool p_play_sound);
 	bool _select_next_available(bool p_play_sound);
 
+	int _get_scroll_button_width(bool p_next) const;
+	int _get_scroll_buttons_space(bool p_can_scroll_previous, bool p_can_scroll_next) const;
+	bool _can_scroll(bool p_next) const;
 	Rect2 _get_scroll_button_rect(bool p_next) const;
 	bool _handle_scroll_button(const Point2 &p_pos);
 	void _update_scroll_button_highlight(const Point2 &p_pos);

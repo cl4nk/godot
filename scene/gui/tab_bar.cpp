@@ -142,18 +142,35 @@ Size2 TabBar::get_minimum_size() const {
 	return ms;
 }
 
-Rect2 TabBar::_get_scroll_button_rect(bool p_next) const {
-	const bool rtl = is_layout_rtl();
-	const Size2 size = get_size();
-	const int previous_width = (rtl ? theme_cache.increment_icon : theme_cache.decrement_icon)->get_width();
-	const int next_width = (rtl ? theme_cache.decrement_icon : theme_cache.increment_icon)->get_width();
+int TabBar::_get_scroll_button_width(bool p_next) const {
+	return (p_next != is_layout_rtl() ? theme_cache.increment_icon : theme_cache.decrement_icon)->get_width();
+}
 
-	const int width = p_next ? next_width : previous_width;
-	int ofs = size.width - next_width;
-	if (!p_next) {
-		ofs = theme_cache.scroll_buttons_split ? 0 : ofs - previous_width;
+int TabBar::_get_scroll_buttons_space(bool p_can_scroll_previous, bool p_can_scroll_next) const {
+	if (!theme_cache.scroll_buttons_split) {
+		// Both buttons are shown as soon as one of them is needed.
+		p_can_scroll_previous = p_can_scroll_previous || p_can_scroll_next;
+		p_can_scroll_next = p_can_scroll_previous;
 	}
-	return Rect2(rtl ? size.width - ofs - width : ofs, 0, width, size.height);
+	return (p_can_scroll_previous ? _get_scroll_button_width(false) : 0) + (p_can_scroll_next ? _get_scroll_button_width(true) : 0);
+}
+
+bool TabBar::_can_scroll(bool p_next) const {
+	return p_next ? missing_right : offset > 0;
+}
+
+Rect2 TabBar::_get_scroll_button_rect(bool p_next) const {
+	if (theme_cache.scroll_buttons_split && !_can_scroll(p_next)) {
+		return Rect2();
+	}
+
+	const Size2 size = get_size();
+	const int width = _get_scroll_button_width(p_next);
+	int ofs = size.width - _get_scroll_button_width(true);
+	if (!p_next) {
+		ofs = theme_cache.scroll_buttons_split ? 0 : ofs - width;
+	}
+	return Rect2(is_layout_rtl() ? size.width - ofs - width : ofs, 0, width, size.height);
 }
 
 bool TabBar::_handle_scroll_button(const Point2 &p_pos) {
@@ -162,7 +179,7 @@ bool TabBar::_handle_scroll_button(const Point2 &p_pos) {
 		return false;
 	}
 
-	if (next ? missing_right : offset > 0) {
+	if (_can_scroll(next)) {
 		offset += next ? 1 : -1;
 		play_theme_sound(theme_cache.pressed_sound);
 		_update_cache();
@@ -188,7 +205,12 @@ void TabBar::_update_scroll_button_highlight(const Point2 &p_pos) {
 }
 
 void TabBar::_draw_scroll_button(bool p_next) {
-	const bool enabled = p_next ? missing_right : offset > 0;
+	const Rect2 rect = _get_scroll_button_rect(p_next);
+	if (!rect.has_area()) {
+		return;
+	}
+
+	const bool enabled = _can_scroll(p_next);
 	const bool highlighted = enabled && highlight_arrow == int(p_next);
 
 	Ref<Texture2D> icon;
@@ -198,7 +220,6 @@ void TabBar::_draw_scroll_button(bool p_next) {
 		icon = highlighted ? theme_cache.decrement_hl_icon : theme_cache.decrement_icon;
 	}
 
-	const Rect2 rect = _get_scroll_button_rect(p_next);
 	const int vofs = (rect.size.height - icon->get_height()) / 2;
 	draw_texture(icon, Point2(rect.position.x, vofs), Color(1, 1, 1, enabled ? 1.0 : 0.5));
 }
@@ -1440,7 +1461,9 @@ void TabBar::_update_cache(bool p_update_hover) {
 	int effective_max_width = max_width > 0 ? MIN(max_width, combined_max_width) : combined_max_width;
 
 	int limit = combined_max.width > 0 ? MIN(combined_max.width, get_size().width) : get_size().width;
-	int limit_minus_buttons = limit - theme_cache.increment_icon->get_width() - theme_cache.decrement_icon->get_width();
+	// Available width when the last tab is drawn, and when it isn't.
+	const int limit_at_end = limit - _get_scroll_buttons_space(offset > 0, false);
+	const int limit_minus_buttons = limit - _get_scroll_buttons_space(offset > 0, true);
 
 	// Calculate sizing information for the chosen tab sizing mode.
 	int visible_count = 0;
@@ -1562,7 +1585,7 @@ void TabBar::_update_cache(bool p_update_hover) {
 		w += tabs[i].size_cache;
 
 		// Check if all tabs would fit inside the area.
-		if (clip_tabs && i > offset && (w > limit || (offset > 0 && w > limit_minus_buttons))) {
+		if (clip_tabs && i > offset && w > limit_at_end) {
 			tabs.write[i].ofs_cache = 0;
 
 			w -= tabs[i].size_cache;
@@ -1590,7 +1613,8 @@ void TabBar::_update_cache(bool p_update_hover) {
 	buttons_visible = offset > 0 || missing_right;
 
 	// Leave room for the scroll button placed before the tabs.
-	const int start_ofs = buttons_visible && theme_cache.scroll_buttons_split ? int(_get_scroll_button_rect(false).size.width) : 0;
+	const int start_ofs = theme_cache.scroll_buttons_split ? _get_scroll_buttons_space(offset > 0, false) : 0;
+	const int available_width = missing_right ? limit_minus_buttons : limit_at_end;
 
 	if (tab_alignment == ALIGNMENT_LEFT && start_ofs == 0) {
 		if (p_update_hover) {
@@ -1602,9 +1626,9 @@ void TabBar::_update_cache(bool p_update_hover) {
 	if (tab_alignment == ALIGNMENT_LEFT) {
 		w = 0;
 	} else if (tab_alignment == ALIGNMENT_CENTER) {
-		w = ((buttons_visible ? limit_minus_buttons : limit) - w) / 2;
+		w = (available_width - w) / 2;
 	} else if (tab_alignment == ALIGNMENT_RIGHT) {
-		w = (buttons_visible ? limit_minus_buttons : limit) - w;
+		w = available_width - w;
 	}
 	w += start_ofs;
 
@@ -2274,7 +2298,7 @@ void TabBar::_ensure_no_over_offset() {
 		return;
 	}
 
-	int limit_with_buttons = get_size().width - theme_cache.increment_icon->get_width() - theme_cache.decrement_icon->get_width();
+	int limit_with_buttons = get_size().width - _get_scroll_buttons_space(true, missing_right);
 	int limit_with_no_button = get_size().width;
 	int offset_with_buttons = offset;
 	int offset_with_no_button = offset;
@@ -2335,7 +2359,7 @@ void TabBar::ensure_tab_visible(int p_idx) {
 		return;
 	}
 
-	int limit_minus_buttons = get_size().width - theme_cache.increment_icon->get_width() - theme_cache.decrement_icon->get_width();
+	int limit_minus_buttons = get_size().width - _get_scroll_buttons_space(true, p_idx < tabs.size() - 1);
 
 	int total_w = tabs[max_drawn_tab].ofs_cache - tabs[offset].ofs_cache;
 	for (int i = max_drawn_tab; i <= p_idx; i++) {
