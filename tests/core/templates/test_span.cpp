@@ -73,6 +73,19 @@ TEST_CASE("[Span] Constexpr Validators") {
 	}
 }
 
+TEST_CASE("[Span] Find sequence") {
+	const Span<char> span = "abcabc";
+	const Span<char> sequence = "bc";
+	CHECK_EQ(span.find_sequence(sequence), 1);
+	CHECK_EQ(span.find_sequence(sequence, 2), 4);
+	CHECK_EQ(span.find_sequence(sequence, 5), -1);
+	CHECK_EQ(span.find_sequence(span), 0);
+
+	// Longer than what it is searched in.
+	CHECK_EQ(sequence.find_sequence(span), -1);
+	CHECK_EQ(Span<char>().find_sequence(sequence), -1);
+}
+
 TEST_CASE_TEMPLATE("[Span] Floating-point equality", T, float, double) {
 	const T positive_zero[] = { 0.0 };
 	const T negative_zero[] = { -0.0 };

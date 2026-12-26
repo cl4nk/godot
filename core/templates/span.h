@@ -149,7 +149,7 @@ constexpr int64_t Span<T>::find(const T &p_val, uint64_t p_from) const {
 template <typename T>
 template <typename T1>
 constexpr int64_t Span<T>::find_sequence(const Span<T1> &p_span, uint64_t p_from) const {
-	for (uint64_t i = p_from; i <= size() - p_span.size(); i++) {
+	for (uint64_t i = p_from; i + p_span.size() <= size(); i++) {
 		if (are_spans_equal(ptr() + i, p_span.ptr(), p_span.size())) {
 			return i;
 		}
