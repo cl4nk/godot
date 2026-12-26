@@ -2034,7 +2034,6 @@ void DisplayServerWindows::_set_window_cloaked(DisplayServerEnums::WindowID p_id
 void DisplayServerWindows::_window_first_frame_drawn(DisplayServerEnums::WindowID p_id) {
 	// The window may have been closed in the meantime.
 	if (windows.has(p_id)) {
-		DwmFlush(); // Wait for the frame to reach the compositor.
 		_set_window_cloaked(p_id, false);
 	}
 }
