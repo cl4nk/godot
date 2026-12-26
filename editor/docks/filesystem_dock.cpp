@@ -43,6 +43,7 @@
 #include "core/os/os.h"
 #include "core/templates/list.h"
 #include "editor/docks/editor_dock_manager.h"
+#include "editor/docks/filesystem_path_bar.h"
 #include "editor/docks/import_dock.h"
 #include "editor/docks/inspector_dock.h"
 #include "editor/docks/scene_tree_dock.h"
@@ -606,7 +607,7 @@ void FileSystemDock::_notification(int p_what) {
 			button_hist_prev->connect(SceneStringName(pressed), callable_mp(this, &FileSystemDock::_bw_history));
 			file_list_popup->connect(SceneStringName(id_pressed), callable_mp(this, &FileSystemDock::_file_list_rmb_option));
 			tree_popup->connect(SceneStringName(id_pressed), callable_mp(this, &FileSystemDock::_tree_rmb_option));
-			current_path_line_edit->connect(SceneStringName(text_submitted), callable_mp(this, &FileSystemDock::_navigate_to_path).bind(false, true));
+			path_bar->connect(SceneStringName(text_submitted), callable_mp(this, &FileSystemDock::_navigate_to_path).bind(false, true));
 
 			always_show_folders = bool(EDITOR_GET("docks/filesystem/always_show_folders"));
 			thumbnail_size_setting = EDITOR_GET("docks/filesystem/thumbnail_size");
@@ -761,7 +762,7 @@ void FileSystemDock::_tree_multi_selected(Object *p_item, int p_column, bool p_s
 	}
 
 	// Display the current path.
-	_set_current_path_line_edit_text(current_path);
+	path_bar->set_path(current_path);
 	_push_to_history();
 
 	// Update the file list.
@@ -800,14 +801,6 @@ String FileSystemDock::get_current_directory() const {
 	}
 }
 
-void FileSystemDock::_set_current_path_line_edit_text(const String &p_path) {
-	if (p_path == "Favorites") {
-		current_path_line_edit->set_text(TTR("Favorites"));
-	} else {
-		current_path_line_edit->set_text(current_path);
-	}
-}
-
 void FileSystemDock::_navigate_to_path(const String &p_path, bool p_select_in_favorites, bool p_grab_focus) {
 	String target_path = p_path;
 	bool is_directory = false;
@@ -828,7 +821,7 @@ void FileSystemDock::_navigate_to_path(const String &p_path, bool p_select_in_fa
 	}
 
 	current_path = target_path;
-	_set_current_path_line_edit_text(current_path);
+	path_bar->set_path(current_path);
 	_push_to_history();
 
 	String base_dir_path = target_path.get_base_dir();
@@ -1053,7 +1046,7 @@ void FileSystemDock::_update_file_list(bool p_keep_selection, const Vector<Strin
 
 	files->clear();
 
-	_set_current_path_line_edit_text(current_path);
+	path_bar->set_path(current_path);
 
 	String directory = current_path;
 
@@ -1508,7 +1501,7 @@ void FileSystemDock::_bw_history() {
 
 void FileSystemDock::_update_history() {
 	current_path = history[history_pos];
-	_set_current_path_line_edit_text(current_path);
+	path_bar->set_path(current_path);
 
 	file_list_search_box->clear();
 	tree_search_box->clear();
@@ -1887,7 +1880,7 @@ void FileSystemDock::_file_removed(const String &p_file) {
 	// Find the closest parent directory available, in case multiple items were deleted along the same path.
 	current_path = _get_closest_directory(p_file.get_base_dir());
 
-	current_path_line_edit->set_text(current_path);
+	path_bar->set_path(current_path);
 }
 
 void FileSystemDock::_folder_removed(const String &p_folder) {
@@ -1910,7 +1903,7 @@ void FileSystemDock::_folder_removed(const String &p_folder) {
 		_update_folder_colors_setting();
 	}
 
-	current_path_line_edit->set_text(current_path);
+	path_bar->set_path(current_path);
 	EditorFileSystemDirectory *efd = EditorFileSystem::get_singleton()->get_filesystem_path(current_path);
 	if (efd) {
 		efd->force_update();
@@ -1997,7 +1990,7 @@ void FileSystemDock::_rename_operation_confirm(bool p_from_tree) {
 
 	if (ti) {
 		current_path = new_path;
-		current_path_line_edit->set_text(current_path);
+		path_bar->set_path(current_path);
 	}
 
 	print_verbose("FileSystem: calling rescan.");
@@ -2166,7 +2159,7 @@ void FileSystemDock::_move_operation_confirm(const String &p_to_path, bool p_cop
 			_rescan();
 
 			current_path = p_to_path;
-			current_path_line_edit->set_text(current_path);
+			path_bar->set_path(current_path);
 		}
 	}
 }
@@ -3044,6 +3037,8 @@ void FileSystemDock::update_all() {
 		return;
 	}
 
+	path_bar->set_path(current_path);
+
 	if (tree->is_visible()) {
 		_update_tree(get_uncollapsed_paths(), false, false);
 	}
@@ -3054,8 +3049,7 @@ void FileSystemDock::update_all() {
 }
 
 void FileSystemDock::focus_on_path() {
-	current_path_line_edit->grab_focus();
-	current_path_line_edit->select_all();
+	path_bar->edit();
 }
 
 void FileSystemDock::focus_on_filter() {
@@ -3876,7 +3870,7 @@ void FileSystemDock::_tree_empty_click(const Vector2 &p_pos, MouseButton p_butto
 void FileSystemDock::_tree_empty_selected() {
 	tree->deselect_all();
 	current_path = "";
-	current_path_line_edit->set_text(current_path);
+	path_bar->set_path(current_path);
 	if (file_list_vb->is_visible()) {
 		_update_file_list(false);
 	}
@@ -3937,8 +3931,6 @@ void FileSystemDock::_file_list_empty_clicked(const Vector2 &p_pos, MouseButton 
 		return;
 	}
 
-	current_path = current_path_line_edit->get_text();
-
 	// Favorites isn't a directory so don't show menu.
 	if (current_path == "Favorites") {
 		return;
@@ -3963,7 +3955,7 @@ void FileSystemDock::_file_multi_selected(int p_index, bool p_selected) {
 		String fpath = files->get_item_metadata(current);
 		if (!fpath.ends_with("/")) {
 			current_path = fpath;
-			current_path_line_edit->set_text(fpath);
+			path_bar->set_path(fpath);
 		}
 	}
 
@@ -4614,7 +4606,7 @@ void FileSystemDock::load_layout_from_config(const Ref<ConfigFile> &p_layout, co
 					}
 				}
 
-				current_path_line_edit->set_text(current_path);
+				path_bar->set_path(current_path);
 			}
 		} else if (dock_filesystem_selected_paths.size() == 1) {
 			Ref<DirAccess> da = DirAccess::create(DirAccess::ACCESS_RESOURCES);
@@ -4747,12 +4739,11 @@ FileSystemDock::FileSystemDock() {
 	button_hist_next->set_tooltip_text(TTRC("Go to next selected folder/file."));
 	nav_hbc->add_child(button_hist_next);
 
-	current_path_line_edit = memnew(LineEdit);
-	current_path_line_edit->set_structured_text_bidi_override(TextServer::STRUCTURED_TEXT_FILE);
-	current_path_line_edit->set_accessibility_name(TTRC("Path"));
-	current_path_line_edit->set_h_size_flags(SIZE_EXPAND_FILL);
-	_set_current_path_line_edit_text(current_path);
-	toolbar_hbc->add_child(current_path_line_edit);
+	path_bar = memnew(FileSystemPathBar);
+	path_bar->set_accessibility_name(TTRC("Path"));
+	path_bar->set_h_size_flags(SIZE_EXPAND_FILL);
+	path_bar->set_path(current_path);
+	toolbar_hbc->add_child(path_bar);
 
 	button_toggle_display_mode = memnew(Button);
 	button_toggle_display_mode->connect(SceneStringName(pressed), callable_mp(this, &FileSystemDock::_change_split_mode));
