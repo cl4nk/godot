@@ -132,7 +132,7 @@ public:
 	String get_title() const { return title; }
 
 	// For docks that exist several times. The number is displayed after the title, starting from the second dock.
-	void set_dock_number(int p_number);
+	void set_numbered_title(const String &p_title, int p_number);
 	int get_dock_number() const { return dock_number; }
 
 	void set_layout_key(const String &p_key) { layout_key = p_key; }

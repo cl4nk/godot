@@ -9411,20 +9411,13 @@ EditorNode::EditorNode() {
 		FileSystemDock *filesystem_dock = memnew(FileSystemDock);
 		filesystem_dock->connect("display_mode_changed", callable_mp(this, &EditorNode::_save_editor_layout));
 		editor_dock_manager->add_dock(filesystem_dock);
-		if (filesystem_dock != FileSystemDock::get_singleton()) {
-			filesystem_dock->close();
-		}
 	}
 	FileSystemDock::get_singleton()->connect("inherit", callable_mp(this, &EditorNode::_inherit_request));
 	FileSystemDock::get_singleton()->connect("instantiate", callable_mp(this, &EditorNode::_instantiate_request));
 	get_project_settings()->connect_filesystem_dock_signals(FileSystemDock::get_singleton());
 
 	for (int i = 0; i < InspectorDock::MAX_DOCKS; i++) {
-		InspectorDock *inspector_dock = memnew(InspectorDock(editor_data));
-		editor_dock_manager->add_dock(inspector_dock);
-		if (inspector_dock != InspectorDock::get_singleton()) {
-			inspector_dock->close();
-		}
+		editor_dock_manager->add_dock(memnew(InspectorDock(editor_data)));
 	}
 
 	memnew(SignalsDock);

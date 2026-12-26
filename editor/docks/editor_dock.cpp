@@ -206,13 +206,12 @@ void EditorDock::set_title(const String &p_title) {
 	_emit_changed();
 }
 
-void EditorDock::set_dock_number(int p_number) {
+void EditorDock::set_numbered_title(const String &p_title, int p_number) {
 	ERR_FAIL_COND(p_number < 1);
-	if (dock_number == p_number) {
-		return;
-	}
 	dock_number = p_number;
-	_emit_changed();
+	set_name(p_number > 1 ? p_title + itos(p_number) : p_title);
+	set_layout_key(get_name());
+	set_title(p_title);
 }
 
 void EditorDock::set_global(bool p_global) {

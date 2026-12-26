@@ -251,9 +251,8 @@ void FileSystemDock::_create_tree(TreeItem *p_parent, EditorFileSystemDirectory 
 	}
 
 	// Set custom folder color (if applicable).
-	const Dictionary &assigned_colors = singleton->assigned_folder_colors;
-	bool has_custom_color = assigned_colors.has(lpath);
-	Color custom_color = has_custom_color ? singleton->folder_colors[assigned_colors[lpath]] : Color();
+	bool has_custom_color = assigned_folder_colors.has(lpath);
+	Color custom_color = has_custom_color ? folder_colors[assigned_folder_colors[lpath]] : Color();
 	Ref<DirAccess> da = DirAccess::create(DirAccess::ACCESS_RESOURCES);
 
 	if (has_custom_color) {
@@ -264,7 +263,7 @@ void FileSystemDock::_create_tree(TreeItem *p_parent, EditorFileSystemDirectory 
 		if (parent) {
 			Color parent_bg_color = parent->get_custom_bg_color(0);
 			if (parent_bg_color != Color()) {
-				bool parent_has_custom_color = assigned_colors.has(parent->get_metadata(0));
+				bool parent_has_custom_color = assigned_folder_colors.has(parent->get_metadata(0));
 				subdirectory_item->set_custom_bg_color(0, parent_has_custom_color ? parent_bg_color.darkened(ITEM_BG_DARK_SCALE) : parent_bg_color);
 				subdirectory_item->set_icon_modulate(0, parent->get_icon_modulate(0));
 			} else {
@@ -1199,11 +1198,11 @@ void FileSystemDock::_update_file_list(bool p_keep_selection, const Vector<Strin
 						reversed ? i-- : i++) {
 					String dname = efd->get_subdir(i)->get_name();
 					String dpath = directory.path_join(dname) + "/";
-					bool has_custom_color = singleton->assigned_folder_colors.has(dpath);
+					bool has_custom_color = assigned_folder_colors.has(dpath);
 
 					files->add_item(dname, folder_icon, true);
 					files->set_item_metadata(-1, dpath);
-					Color this_folder_color = has_custom_color ? singleton->folder_colors[singleton->assigned_folder_colors[dpath]] : inherited_folder_color;
+					Color this_folder_color = has_custom_color ? folder_colors[assigned_folder_colors[dpath]] : inherited_folder_color;
 					if (!editor_is_dark_icon_and_font && this_folder_color != default_folder_color) {
 						this_folder_color *= ITEM_COLOR_SCALE;
 					}
@@ -1778,11 +1777,10 @@ void FileSystemDock::_update_project_settings_after_move(const HashMap<String, S
 	}
 
 	// Update folder colors.
-	Dictionary &assigned_colors = singleton->assigned_folder_colors;
 	for (const KeyValue<String, String> &rename : p_folders_renames) {
-		if (assigned_colors.has(rename.key)) {
-			assigned_colors[rename.value] = assigned_colors[rename.key];
-			assigned_colors.erase(rename.key);
+		if (assigned_folder_colors.has(rename.key)) {
+			assigned_folder_colors[rename.value] = assigned_folder_colors[rename.key];
+			assigned_folder_colors.erase(rename.key);
 		}
 	}
 	ProjectSettings::get_singleton()->save();
@@ -1893,13 +1891,12 @@ void FileSystemDock::_folder_removed(const String &p_folder) {
 	current_path = _get_closest_directory(p_folder.get_base_dir());
 
 	// Remove assigned folder color for all subfolders.
-	Dictionary &assigned_colors = singleton->assigned_folder_colors;
 	bool folder_colors_updated = false;
-	for (const Variant &E : assigned_colors.get_key_list()) {
+	for (const Variant &E : assigned_folder_colors.get_key_list()) {
 		const String &path = E;
 		// These folder paths are guaranteed to end with a "/".
 		if (path.begins_with(p_folder)) {
-			assigned_colors.erase(path);
+			assigned_folder_colors.erase(path);
 			folder_colors_updated = true;
 		}
 	}
@@ -3464,10 +3461,9 @@ void FileSystemDock::_get_drag_target_folder(String &target, bool &target_favori
 }
 
 void FileSystemDock::_update_folder_colors_setting() {
-	const Dictionary &assigned_colors = singleton->assigned_folder_colors;
 	if (!ProjectSettings::get_singleton()->has_setting("file_customization/folder_colors")) {
-		ProjectSettings::get_singleton()->set_setting("file_customization/folder_colors", assigned_colors);
-	} else if (assigned_colors.is_empty()) {
+		ProjectSettings::get_singleton()->set_setting("file_customization/folder_colors", assigned_folder_colors);
+	} else if (assigned_folder_colors.is_empty()) {
 		ProjectSettings::get_singleton()->set_setting("file_customization/folder_colors", Variant());
 	}
 	ProjectSettings::get_singleton()->save();
@@ -3497,9 +3493,9 @@ void FileSystemDock::_folder_color_index_pressed(int p_index, PopupMenu *p_menu)
 		const String &fpath = selected[i];
 
 		if (chosen_color_name) {
-			singleton->assigned_folder_colors[fpath] = chosen_color_name;
+			assigned_folder_colors[fpath] = chosen_color_name;
 		} else {
-			singleton->assigned_folder_colors.erase(fpath);
+			assigned_folder_colors.erase(fpath);
 		}
 	}
 
@@ -3627,7 +3623,7 @@ void FileSystemDock::_file_and_folders_fill_popup(PopupMenu *p_popup, const Vect
 			folder_colors_menu->set_item_icon_modulate(0, get_theme_color(SNAME("folder_icon_color"), SNAME("FileDialog")));
 			folder_colors_menu->add_separator();
 
-			for (const KeyValue<String, Color> &E : singleton->folder_colors) {
+			for (const KeyValue<String, Color> &E : folder_colors) {
 				folder_colors_menu->add_icon_item(get_editor_theme_icon(SNAME("Folder")), E.key.capitalize());
 
 				folder_colors_menu->set_item_icon_modulate(-1, editor_is_dark_icon_and_font ? E.value : E.value * 2);
@@ -4322,7 +4318,7 @@ void FileSystemDock::_feature_profile_changed() {
 }
 
 void FileSystemDock::_project_settings_changed() {
-	singleton->assigned_folder_colors = ProjectSettings::get_singleton()->get_setting("file_customization/folder_colors");
+	assigned_folder_colors = ProjectSettings::get_singleton()->get_setting("file_customization/folder_colors");
 
 	const String &current_main_scene_path = ResourceUID::ensure_path(GLOBAL_GET("application/run/main_scene"));
 	if (main_scene_path != current_main_scene_path) {
@@ -4666,17 +4662,11 @@ void FileSystemDock::_bind_methods() {
 
 FileSystemDock::FileSystemDock() {
 	docks.push_back(this);
-	set_title(TTRC("FileSystem"));
-	set_dock_number(docks.size());
+	set_numbered_title(TTRC("FileSystem"), docks.size());
 	if (!singleton) {
 		singleton = this;
-		set_name("FileSystem");
-		set_layout_key("FileSystem");
 		set_dock_shortcut(ED_SHORTCUT_AND_COMMAND("docks/open_filesystem", TTRC("Open FileSystem Dock"), KeyModifierMask::ALT | Key::F));
 		ProjectSettings::get_singleton()->add_hidden_prefix("file_customization/");
-	} else {
-		set_name("FileSystem" + itos(docks.size()));
-		set_layout_key(get_name());
 	}
 	set_icon_name("Folder");
 	set_default_slot(EditorDock::DOCK_SLOT_LEFT_BR);
@@ -4709,20 +4699,18 @@ FileSystemDock::FileSystemDock() {
 	ED_SHORTCUT_OVERRIDE_ARRAY("filesystem_dock/focus_path", "macos",
 			{ int32_t(KeyModifierMask::META | Key::L), int32_t(KeyModifierMask::META | KeyModifierMask::SHIFT | Key::G) });
 
-	if (this == singleton) {
-		// Properly translating color names would require a separate HashMap, so for simplicity they are provided as comments.
-		folder_colors["red"] = Color(1.0, 0.271, 0.271); // TTR("Red")
-		folder_colors["orange"] = Color(1.0, 0.561, 0.271); // TTR("Orange")
-		folder_colors["yellow"] = Color(1.0, 0.890, 0.271); // TTR("Yellow")
-		folder_colors["green"] = Color(0.502, 1.0, 0.271); // TTR("Green")
-		folder_colors["teal"] = Color(0.271, 1.0, 0.635); // TTR("Teal")
-		folder_colors["blue"] = Color(0.271, 0.843, 1.0); // TTR("Blue")
-		folder_colors["purple"] = Color(0.502, 0.271, 1.0); // TTR("Purple")
-		folder_colors["pink"] = Color(1.0, 0.271, 0.588); // TTR("Pink")
-		folder_colors["gray"] = Color(0.616, 0.616, 0.616); // TTR("Gray")
+	// Properly translating color names would require a separate HashMap, so for simplicity they are provided as comments.
+	folder_colors["red"] = Color(1.0, 0.271, 0.271); // TTR("Red")
+	folder_colors["orange"] = Color(1.0, 0.561, 0.271); // TTR("Orange")
+	folder_colors["yellow"] = Color(1.0, 0.890, 0.271); // TTR("Yellow")
+	folder_colors["green"] = Color(0.502, 1.0, 0.271); // TTR("Green")
+	folder_colors["teal"] = Color(0.271, 1.0, 0.635); // TTR("Teal")
+	folder_colors["blue"] = Color(0.271, 0.843, 1.0); // TTR("Blue")
+	folder_colors["purple"] = Color(0.502, 0.271, 1.0); // TTR("Purple")
+	folder_colors["pink"] = Color(1.0, 0.271, 0.588); // TTR("Pink")
+	folder_colors["gray"] = Color(0.616, 0.616, 0.616); // TTR("Gray")
 
-		assigned_folder_colors = ProjectSettings::get_singleton()->get_setting("file_customization/folder_colors");
-	}
+	assigned_folder_colors = ProjectSettings::get_singleton()->get_setting("file_customization/folder_colors");
 
 	editor_is_dark_icon_and_font = EditorThemeManager::is_dark_icon_and_font();
 

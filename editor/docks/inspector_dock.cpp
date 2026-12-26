@@ -1035,16 +1035,10 @@ void InspectorDock::shortcut_input(const Ref<InputEvent> &p_event) {
 
 InspectorDock::InspectorDock(EditorData &p_editor_data) {
 	docks.push_back(this);
-	set_title(TTRC("Inspector"));
-	set_dock_number(docks.size());
+	set_numbered_title(TTRC("Inspector"), docks.size());
 	if (!singleton) {
 		singleton = this;
-		set_name("Inspector");
-		set_layout_key("Inspector");
 		set_dock_shortcut(ED_SHORTCUT_AND_COMMAND("docks/open_inspector", TTRC("Open Inspector Dock")));
-	} else {
-		set_name("Inspector" + itos(docks.size()));
-		set_layout_key(get_name());
 	}
 	set_icon_name("AnimationTrackList");
 	set_default_slot(EditorDock::DOCK_SLOT_RIGHT_UL);

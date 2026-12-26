@@ -833,7 +833,8 @@ void EditorDockManager::add_dock(EditorDock *p_dock) {
 	p_dock->connect("_tab_style_changed", callable_mp(this, &EditorDockManager::_queue_update_tab_style).bind(p_dock));
 	p_dock->connect("renamed", callable_mp(this, &EditorDockManager::_queue_update_tab_style).bind(p_dock));
 
-	if (p_dock->default_slot != EditorDock::DOCK_SLOT_NONE) {
+	// When a dock exists several times, only the first one is open by default.
+	if (p_dock->default_slot != EditorDock::DOCK_SLOT_NONE && p_dock->dock_number == 1) {
 		open_dock(p_dock, false);
 	} else {
 		closed_dock_parent->add_child(p_dock);

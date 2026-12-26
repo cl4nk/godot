@@ -151,8 +151,8 @@ private:
 	bool update_pending = false; // The dock was closed during the last update.
 
 	HashMap<String, TreeItem *> folder_map;
-	HashMap<String, Color> folder_colors;
-	Dictionary assigned_folder_colors;
+	inline static HashMap<String, Color> folder_colors;
+	inline static Dictionary assigned_folder_colors;
 
 	FileSortOption file_sort = FileSortOption::FILE_SORT_NAME;
 
