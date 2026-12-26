@@ -1748,10 +1748,11 @@ void ThemeClassic::populate_editor_styles(const Ref<EditorTheme> &p_theme, Edito
 		style_bottom_panel->set_corner_radius(CORNER_BOTTOM_RIGHT, 0);
 
 		Ref<StyleBoxFlat> style_bottom_panel_hidden = style_bottom_panel->duplicate();
-		style_bottom_panel_hidden->set_content_margin(SIDE_TOP, 0);
+		style_bottom_panel_hidden->set_content_margin_all(0);
 
-		Ref<StyleBoxFlat> style_bottom_panel_tabbar = p_config.content_panel_style->duplicate();
-		style_bottom_panel_tabbar->set_content_margin(SIDE_TOP, 0);
+		// Same as TabContainer, but flipped because the tabs are at the bottom.
+		Ref<StyleBoxFlat> style_bottom_panel_tabbar = p_theme->get_stylebox(SNAME("tabbar_background"), SNAME("TabContainer"))->duplicate();
+		style_bottom_panel_tabbar->set_corner_radius_individual(0, 0, EDSCALE_RND(p_config.corner_radius), EDSCALE_RND(p_config.corner_radius));
 		Ref<StyleBoxFlat> style_bottom_tab = menu_transparent_style->duplicate();
 		style_bottom_tab->set_content_margin(SIDE_TOP, EDSCALE_RND(p_config.increased_margin + 2));
 		style_bottom_tab->set_content_margin(SIDE_BOTTOM, EDSCALE_RND(p_config.increased_margin + 2));
@@ -1766,13 +1767,6 @@ void ThemeClassic::populate_editor_styles(const Ref<EditorTheme> &p_theme, Edito
 		p_theme->set_type_variation("BottomPanel", "TabContainer");
 		p_theme->set_stylebox(SceneStringName(panel), "BottomPanel", style_bottom_panel_hidden);
 		p_theme->set_stylebox("tabbar_background", "BottomPanel", style_bottom_panel_tabbar);
-		p_theme->set_stylebox("tab_selected", "BottomPanel", style_bottom_tab_selected);
-		p_theme->set_stylebox("tab_hovered", "BottomPanel", style_bottom_tab_hover);
-		p_theme->set_stylebox("tab_unselected", "BottomPanel", style_bottom_tab);
-		p_theme->set_color("font_unselected_color", "BottomPanel", p_config.font_color);
-		p_theme->set_color("font_hovered_color", "BottomPanel", p_config.font_hover_color);
-		p_theme->set_color("font_selected_color", "BottomPanel", p_config.accent_color);
-		p_theme->set_constant("tab_separation", "BottomPanel", p_config.separation_margin);
 		p_theme->set_type_variation("BottomPanelButton", "FlatMenuButton");
 		p_theme->set_stylebox(CoreStringName(normal), "BottomPanelButton", menu_transparent_style);
 		p_theme->set_stylebox(SceneStringName(pressed), "BottomPanelButton", style_bottom_tab_selected);
