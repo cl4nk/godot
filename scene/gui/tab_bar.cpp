@@ -33,6 +33,7 @@
 #include "core/input/input.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
+#include "core/os/os.h"
 #include "scene/gui/box_container.h"
 #include "scene/gui/label.h"
 #include "scene/gui/texture_rect.h"
@@ -177,6 +178,7 @@ bool TabBar::_handle_scroll_button(const Point2 &p_pos) {
 	if (!is_scroll_button_at_point(p_pos)) {
 		return false;
 	}
+	last_scroll_click_msec = OS::get_singleton()->get_ticks_msec();
 
 	const bool next = _get_scroll_button_rect(true).has_point(p_pos);
 	const Rect2 rect = _get_scroll_button_rect(next);
@@ -196,13 +198,6 @@ bool TabBar::_handle_scroll_button(const Point2 &p_pos) {
 }
 
 void TabBar::_update_scroll_button_highlight(const Point2 &p_pos) {
-	if (!hidden_scroll_button_rect.has_point(p_pos)) {
-		hidden_scroll_button_rect = Rect2();
-	}
-	if (!buttons_visible) {
-		return;
-	}
-
 	int new_highlight = -1;
 	if (_get_scroll_button_rect(true).has_point(p_pos)) {
 		new_highlight = 1;
@@ -245,7 +240,9 @@ void TabBar::gui_input(const Ref<InputEvent> &p_event) {
 	if (mm.is_valid() && event_device_id != InputEvent::DEVICE_ID_EMULATION) {
 		Point2 pos = mm->get_position();
 
-		_update_scroll_button_highlight(pos);
+		if (buttons_visible) {
+			_update_scroll_button_highlight(pos);
+		}
 
 		if (get_viewport()->gui_is_dragging() && can_drop_data(pos, get_viewport()->gui_get_drag_data())) {
 			if (!dragging_valid_tab) {
@@ -390,7 +387,9 @@ void TabBar::gui_input(const Ref<InputEvent> &p_event) {
 	if (drag.is_valid() && event_device_id != InputEvent::DEVICE_ID_EMULATION) {
 		Point2 pos = drag->get_position();
 
-		_update_scroll_button_highlight(pos);
+		if (buttons_visible) {
+			_update_scroll_button_highlight(pos);
+		}
 
 		if (get_viewport()->gui_is_dragging() && can_drop_data(pos, get_viewport()->gui_get_drag_data())) {
 			if (!dragging_valid_tab) {
@@ -1149,7 +1148,7 @@ bool TabBar::get_offset_buttons_visible() const {
 }
 
 bool TabBar::is_scroll_button_at_point(const Point2 &p_point) const {
-	if (hidden_scroll_button_rect.has_point(p_point)) {
+	if (hidden_scroll_button_rect.has_point(p_point) && OS::get_singleton()->get_ticks_msec() - last_scroll_click_msec < REPEATED_CLICK_MSEC) {
 		return true;
 	}
 	return buttons_visible && (_get_scroll_button_rect(false).has_point(p_point) || _get_scroll_button_rect(true).has_point(p_point));
@@ -1744,7 +1743,6 @@ void TabBar::_on_mouse_exited() {
 	cb_hover = -1;
 	hover = -1;
 	highlight_arrow = -1;
-	hidden_scroll_button_rect = Rect2();
 	dragging_valid_tab = false;
 
 	_update_cache(false);

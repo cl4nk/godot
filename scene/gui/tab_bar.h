@@ -115,8 +115,10 @@ private:
 	int max_drawn_tab = 0;
 	int highlight_arrow = -1;
 	bool buttons_visible = false;
-	// Area of a button hidden by the last click on it. Until the mouse leaves it, clicks there are ignored instead of reaching a tab.
+	// Clicking a scroll button repeatedly can hide it. The remaining clicks are ignored instead of reaching what is below.
+	static constexpr uint64_t REPEATED_CLICK_MSEC = 500;
 	Rect2 hidden_scroll_button_rect;
+	uint64_t last_scroll_click_msec = 0;
 	bool missing_right = false;
 	Vector<Tab> tabs;
 	int current = -1;

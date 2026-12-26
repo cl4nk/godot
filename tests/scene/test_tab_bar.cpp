@@ -34,6 +34,7 @@ TEST_FORCE_LINK(test_tab_bar)
 
 #ifndef ADVANCED_GUI_DISABLED
 
+#include "core/os/os.h"
 #include "scene/gui/tab_bar.h"
 #include "scene/main/scene_tree.h"
 #include "scene/main/window.h"
@@ -905,13 +906,13 @@ TEST_CASE("[SceneTree][TabBar] layout and offset") {
 		SEND_GUI_MOUSE_BUTTON_RELEASED_EVENT(previous_button, MouseButton::LEFT, MouseButtonMask::NONE, Key::NONE);
 		CHECK(tab_bar->get_tab_offset() == 0);
 
-		// The button on the left is now hidden. Clicking again doesn't reach the tab below until the mouse leaves it.
+		// The button on the left is now hidden. Repeated clicks don't reach the tab below, but a later one does.
 		tab_bar->set_current_tab(2);
 		tab_bar->set_tab_offset(0);
 		SEND_GUI_MOUSE_BUTTON_EVENT(previous_button, MouseButton::LEFT, MouseButtonMask::LEFT, Key::NONE);
 		SEND_GUI_MOUSE_BUTTON_RELEASED_EVENT(previous_button, MouseButton::LEFT, MouseButtonMask::NONE, Key::NONE);
 		CHECK(tab_bar->get_current_tab() == 2);
-		SEND_GUI_MOUSE_MOTION_EVENT(Point2(decrement_width + 10, 1), MouseButtonMask::NONE, Key::NONE);
+		OS::get_singleton()->delay_usec(550000);
 		SEND_GUI_MOUSE_BUTTON_EVENT(previous_button, MouseButton::LEFT, MouseButtonMask::LEFT, Key::NONE);
 		SEND_GUI_MOUSE_BUTTON_RELEASED_EVENT(previous_button, MouseButton::LEFT, MouseButtonMask::NONE, Key::NONE);
 		CHECK(tab_bar->get_current_tab() == 0);
