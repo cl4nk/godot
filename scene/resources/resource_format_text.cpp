@@ -414,14 +414,20 @@ Ref<PackedScene> ResourceLoaderText::_parse_node_tag(VariantParser::ResourcePars
 void ResourceLoaderText::_count_resources() {
 	// Only count resources that contribute to progress
 	// (ext_resources are loaded asynchronously and don't count).
-	const String text = FileAccess::get_file_as_string(f->get_path());
-	resources_total = text.count("\n[sub_resource ");
+	const Vector<uint8_t> bytes = FileAccess::get_file_as_bytes(f->get_path());
+	const Span<char> text((const char *)bytes.ptr(), bytes.size());
+	const Span<char> sub_resource_tag = "\n[sub_resource ";
+
+	resources_total = 0;
 	resource_current = 0;
+	for (int64_t pos = text.find_sequence(sub_resource_tag); pos != -1; pos = text.find_sequence(sub_resource_tag, pos + 1)) {
+		resources_total++;
+	}
 
 	// Main resource or scene with nodes - only count once.
 	// Note: nodes are all parsed together as part of the main resource (PackedScene),
 	// so they only contribute 1 to the progress count, not one per node.
-	if (text.contains("\n[resource]") || text.contains("\n[node ")) {
+	if (text.find_sequence(Span<char>("\n[resource]")) != -1 || text.find_sequence(Span<char>("\n[node ")) != -1) {
 		resources_total++;
 	}
 }
