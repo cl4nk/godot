@@ -142,89 +142,65 @@ Size2 TabBar::get_minimum_size() const {
 	return ms;
 }
 
-bool TabBar::_handle_scroll_button(const Point2 &p_pos) {
-	if (is_layout_rtl()) {
-		if (p_pos.x < theme_cache.decrement_icon->get_width()) {
-			if (missing_right) {
-				offset++;
-				play_theme_sound(theme_cache.pressed_sound);
-				_update_cache();
-				queue_redraw();
-			} else {
-				play_theme_sound(theme_cache.pressed_disabled_sound);
-			}
-			return true;
-		} else if (p_pos.x < theme_cache.increment_icon->get_width() + theme_cache.decrement_icon->get_width()) {
-			if (offset > 0) {
-				offset--;
-				play_theme_sound(theme_cache.pressed_sound);
-				_update_cache();
-				queue_redraw();
-			} else {
-				play_theme_sound(theme_cache.pressed_disabled_sound);
-			}
-			return true;
-		}
-	} else {
-		int limit = get_size().width - theme_cache.increment_icon->get_width() - theme_cache.decrement_icon->get_width();
-		if (p_pos.x > limit + theme_cache.decrement_icon->get_width()) {
-			if (missing_right) {
-				offset++;
-				play_theme_sound(theme_cache.pressed_sound);
-				_update_cache();
-				queue_redraw();
-			} else {
-				play_theme_sound(theme_cache.pressed_disabled_sound);
-			}
-			return true;
-		} else if (p_pos.x > limit) {
-			if (offset > 0) {
-				offset--;
-				play_theme_sound(theme_cache.pressed_sound);
-				_update_cache();
-				queue_redraw();
-			} else {
-				play_theme_sound(theme_cache.pressed_disabled_sound);
-			}
-			return true;
-		}
+Rect2 TabBar::_get_scroll_button_rect(bool p_next) const {
+	const bool rtl = is_layout_rtl();
+	const Size2 size = get_size();
+	const int previous_width = (rtl ? theme_cache.increment_icon : theme_cache.decrement_icon)->get_width();
+	const int next_width = (rtl ? theme_cache.decrement_icon : theme_cache.increment_icon)->get_width();
+
+	const int width = p_next ? next_width : previous_width;
+	int ofs = size.width - next_width;
+	if (!p_next) {
+		ofs = theme_cache.scroll_buttons_split ? 0 : ofs - previous_width;
 	}
-	return false;
+	return Rect2(rtl ? size.width - ofs - width : ofs, 0, width, size.height);
+}
+
+bool TabBar::_handle_scroll_button(const Point2 &p_pos) {
+	const bool next = _get_scroll_button_rect(true).has_point(p_pos);
+	if (!next && !_get_scroll_button_rect(false).has_point(p_pos)) {
+		return false;
+	}
+
+	if (next ? missing_right : offset > 0) {
+		offset += next ? 1 : -1;
+		play_theme_sound(theme_cache.pressed_sound);
+		_update_cache();
+		queue_redraw();
+	} else {
+		play_theme_sound(theme_cache.pressed_disabled_sound);
+	}
+	return true;
 }
 
 void TabBar::_update_scroll_button_highlight(const Point2 &p_pos) {
-	if (is_layout_rtl()) {
-		if (p_pos.x < theme_cache.decrement_icon->get_width()) {
-			if (highlight_arrow != 1) {
-				highlight_arrow = 1;
-				queue_redraw();
-			}
-		} else if (p_pos.x < theme_cache.increment_icon->get_width() + theme_cache.decrement_icon->get_width()) {
-			if (highlight_arrow != 0) {
-				highlight_arrow = 0;
-				queue_redraw();
-			}
-		} else if (highlight_arrow != -1) {
-			highlight_arrow = -1;
-			queue_redraw();
-		}
-	} else {
-		int limit_minus_buttons = get_size().width - theme_cache.increment_icon->get_width() - theme_cache.decrement_icon->get_width();
-		if (p_pos.x > limit_minus_buttons + theme_cache.decrement_icon->get_width()) {
-			if (highlight_arrow != 1) {
-				highlight_arrow = 1;
-				queue_redraw();
-			}
-		} else if (p_pos.x > limit_minus_buttons) {
-			if (highlight_arrow != 0) {
-				highlight_arrow = 0;
-				queue_redraw();
-			}
-		} else if (highlight_arrow != -1) {
-			highlight_arrow = -1;
-			queue_redraw();
-		}
+	int new_highlight = -1;
+	if (_get_scroll_button_rect(true).has_point(p_pos)) {
+		new_highlight = 1;
+	} else if (_get_scroll_button_rect(false).has_point(p_pos)) {
+		new_highlight = 0;
 	}
+
+	if (highlight_arrow != new_highlight) {
+		highlight_arrow = new_highlight;
+		queue_redraw();
+	}
+}
+
+void TabBar::_draw_scroll_button(bool p_next) {
+	const bool enabled = p_next ? missing_right : offset > 0;
+	const bool highlighted = enabled && highlight_arrow == int(p_next);
+
+	Ref<Texture2D> icon;
+	if (p_next != is_layout_rtl()) {
+		icon = highlighted ? theme_cache.increment_hl_icon : theme_cache.increment_icon;
+	} else {
+		icon = highlighted ? theme_cache.decrement_hl_icon : theme_cache.decrement_icon;
+	}
+
+	const Rect2 rect = _get_scroll_button_rect(p_next);
+	const int vofs = (rect.size.height - icon->get_height()) / 2;
+	draw_texture(icon, Point2(rect.position.x, vofs), Color(1, 1, 1, enabled ? 1.0 : 0.5));
 }
 
 void TabBar::gui_input(const Ref<InputEvent> &p_event) {
@@ -780,8 +756,6 @@ void TabBar::_notification(int p_what) {
 				return;
 			}
 
-			int limit_minus_buttons = size.width - theme_cache.increment_icon->get_width() - theme_cache.decrement_icon->get_width();
-
 			// Draw unselected tabs in the back.
 			for (int i = offset; i <= max_drawn_tab; i++) {
 				if (tabs[i].hidden) {
@@ -820,33 +794,8 @@ void TabBar::_notification(int p_what) {
 			}
 
 			if (buttons_visible) {
-				int vofs = (size.height - theme_cache.increment_icon->get_size().height) / 2;
-
-				if (rtl) {
-					if (missing_right) {
-						draw_texture(highlight_arrow == 1 ? theme_cache.decrement_hl_icon : theme_cache.decrement_icon, Point2(0, vofs));
-					} else {
-						draw_texture(theme_cache.decrement_icon, Point2(0, vofs), Color(1, 1, 1, 0.5));
-					}
-
-					if (offset > 0) {
-						draw_texture(highlight_arrow == 0 ? theme_cache.increment_hl_icon : theme_cache.increment_icon, Point2(theme_cache.increment_icon->get_size().width, vofs));
-					} else {
-						draw_texture(theme_cache.increment_icon, Point2(theme_cache.increment_icon->get_size().width, vofs), Color(1, 1, 1, 0.5));
-					}
-				} else {
-					if (offset > 0) {
-						draw_texture(highlight_arrow == 0 ? theme_cache.decrement_hl_icon : theme_cache.decrement_icon, Point2(limit_minus_buttons, vofs));
-					} else {
-						draw_texture(theme_cache.decrement_icon, Point2(limit_minus_buttons, vofs), Color(1, 1, 1, 0.5));
-					}
-
-					if (missing_right) {
-						draw_texture(highlight_arrow == 1 ? theme_cache.increment_hl_icon : theme_cache.increment_icon, Point2(limit_minus_buttons + theme_cache.decrement_icon->get_size().width, vofs));
-					} else {
-						draw_texture(theme_cache.increment_icon, Point2(limit_minus_buttons + theme_cache.decrement_icon->get_size().width, vofs), Color(1, 1, 1, 0.5));
-					}
-				}
+				_draw_scroll_button(false);
+				_draw_scroll_button(true);
 			}
 
 			if (dragging_valid_tab) {
@@ -1640,18 +1589,24 @@ void TabBar::_update_cache(bool p_update_hover) {
 	missing_right = max_drawn_tab < tabs.size() - 1;
 	buttons_visible = offset > 0 || missing_right;
 
-	if (tab_alignment == ALIGNMENT_LEFT) {
+	// Leave room for the scroll button placed before the tabs.
+	const int start_ofs = buttons_visible && theme_cache.scroll_buttons_split ? int(_get_scroll_button_rect(false).size.width) : 0;
+
+	if (tab_alignment == ALIGNMENT_LEFT && start_ofs == 0) {
 		if (p_update_hover) {
 			_update_hover();
 		}
 		return;
 	}
 
-	if (tab_alignment == ALIGNMENT_CENTER) {
+	if (tab_alignment == ALIGNMENT_LEFT) {
+		w = 0;
+	} else if (tab_alignment == ALIGNMENT_CENTER) {
 		w = ((buttons_visible ? limit_minus_buttons : limit) - w) / 2;
 	} else if (tab_alignment == ALIGNMENT_RIGHT) {
 		w = (buttons_visible ? limit_minus_buttons : limit) - w;
 	}
+	w += start_ofs;
 
 	for (int i = offset; i <= max_drawn_tab; i++) {
 		if (!tabs[i].hidden) {
@@ -2654,6 +2609,7 @@ void TabBar::_bind_methods() {
 	BIND_THEME_ITEM(Theme::DATA_TYPE_CONSTANT, TabBar, tab_separation);
 	BIND_THEME_ITEM(Theme::DATA_TYPE_CONSTANT, TabBar, icon_max_width);
 	BIND_THEME_ITEM(Theme::DATA_TYPE_CONSTANT, TabBar, hover_switch_wait_msec);
+	BIND_THEME_ITEM(Theme::DATA_TYPE_CONSTANT, TabBar, scroll_buttons_split);
 
 	BIND_THEME_ITEM_CUSTOM(Theme::DATA_TYPE_STYLEBOX, TabBar, tab_unselected_style, "tab_unselected");
 	BIND_THEME_ITEM_CUSTOM(Theme::DATA_TYPE_STYLEBOX, TabBar, tab_hovered_style, "tab_hovered");

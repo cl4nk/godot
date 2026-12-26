@@ -167,6 +167,7 @@ private:
 		int tab_separation = 0;
 		int icon_max_width = 0;
 		int hover_switch_wait_msec = 500;
+		int scroll_buttons_split = 0;
 
 		Ref<StyleBox> tab_unselected_style;
 		Ref<StyleBox> tab_hovered_style;
@@ -230,8 +231,10 @@ private:
 	bool _select_previous_available(bool p_play_sound);
 	bool _select_next_available(bool p_play_sound);
 
+	Rect2 _get_scroll_button_rect(bool p_next) const;
 	bool _handle_scroll_button(const Point2 &p_pos);
 	void _update_scroll_button_highlight(const Point2 &p_pos);
+	void _draw_scroll_button(bool p_next);
 
 protected:
 	virtual void gui_input(const Ref<InputEvent> &p_event) override;

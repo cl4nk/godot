@@ -868,6 +868,44 @@ TEST_CASE("[SceneTree][TabBar] layout and offset") {
 		CHECK(tab_bar->get_tab_rect(2).position.x == tab_rects[1].size.x);
 	}
 
+	SUBCASE("[TabBar] split scroll buttons") {
+		const float decrement_width = tab_bar->get_theme_icon("decrement_icon")->get_width();
+		const float increment_width = tab_bar->get_theme_icon("increment_icon")->get_width();
+		tab_bar->add_theme_constant_override("scroll_buttons_split", 1);
+		tab_bar->set_scroll_to_selected(false);
+		tab_bar->set_clip_tabs(true);
+		MessageQueue::get_singleton()->flush();
+
+		// No room is reserved while the buttons are hidden.
+		tab_bar->set_size(all_tabs_size);
+		MessageQueue::get_singleton()->flush();
+		CHECK_FALSE(tab_bar->get_offset_buttons_visible());
+		CHECK(tab_bar->get_tab_rect(0).position.x == 0);
+
+		// Resize tab bar to only be able to fit 2 tabs, which are placed between the buttons.
+		tab_bar->set_size(Size2(tab_rects[2].size.x + tab_rects[1].size.x + decrement_width + increment_width, all_tabs_size.y));
+		MessageQueue::get_singleton()->flush();
+		CHECK(tab_bar->get_offset_buttons_visible());
+		CHECK(tab_bar->get_tab_rect(0).position.x == decrement_width);
+
+		// Scroll with the button on the right, then with the one on the left.
+		const Point2 previous_button = Point2(1, 1);
+		const Point2 next_button = Point2(tab_bar->get_size().x - 1, 1);
+		SEND_GUI_MOUSE_BUTTON_EVENT(next_button, MouseButton::LEFT, MouseButtonMask::LEFT, Key::NONE);
+		SEND_GUI_MOUSE_BUTTON_RELEASED_EVENT(next_button, MouseButton::LEFT, MouseButtonMask::NONE, Key::NONE);
+		CHECK(tab_bar->get_tab_offset() == 1);
+		CHECK(tab_bar->get_tab_rect(1).position.x == decrement_width);
+
+		SEND_GUI_MOUSE_BUTTON_EVENT(previous_button, MouseButton::LEFT, MouseButtonMask::LEFT, Key::NONE);
+		SEND_GUI_MOUSE_BUTTON_RELEASED_EVENT(previous_button, MouseButton::LEFT, MouseButtonMask::NONE, Key::NONE);
+		CHECK(tab_bar->get_tab_offset() == 0);
+
+		// Positions are mirrored in right-to-left layouts.
+		tab_bar->set_layout_direction(Control::LAYOUT_DIRECTION_RTL);
+		MessageQueue::get_singleton()->flush();
+		CHECK(tab_bar->get_tab_rect(0).get_end().x == tab_bar->get_size().x - increment_width);
+	}
+
 	SUBCASE("[TabBar] tab separation") {
 		tab_bar->set_tab_alignment(TabBar::ALIGNMENT_LEFT);
 		tab_bar->set_clip_tabs(false);
