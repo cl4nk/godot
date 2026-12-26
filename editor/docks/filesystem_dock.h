@@ -291,6 +291,7 @@ private:
 	void _append_favorite_items();
 
 	void _inspect_clicked_file(const Ref<InputEvent> &p_event, bool p_from_tree);
+	void _inspect_selected_file(const String &p_path, bool p_from_tree);
 	void _file_list_gui_input(Ref<InputEvent> p_event);
 	void _tree_gui_input(Ref<InputEvent> p_event);
 	bool _handle_custom_context_callback(Ref<InputEvent> p_event, const PackedStringArray &p_selected);

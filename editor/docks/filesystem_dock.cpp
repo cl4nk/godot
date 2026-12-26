@@ -4000,18 +4000,23 @@ void FileSystemDock::_inspect_clicked_file(const Ref<InputEvent> &p_event, bool 
 		path = idx != -1 ? files->get_item_metadata(idx) : Variant("");
 	}
 
+	// Clicking a file of a multiple selection selects only this file, but after this event.
+	callable_mp(this, &FileSystemDock::_inspect_selected_file).call_deferred(path, p_from_tree);
+}
+
+void FileSystemDock::_inspect_selected_file(const String &p_path, bool p_from_tree) {
 	const Vector<String> selection = p_from_tree ? _tree_get_selected(false) : _file_list_get_selected();
-	if (selection.size() != 1 || selection[0] != path) {
+	if (selection.size() != 1 || selection[0] != p_path) {
 		return;
 	}
 
 	// Scenes and scripts have their own editors, and can be slow to load.
-	const String type = ResourceLoader::get_resource_type(path);
+	const String type = ResourceLoader::get_resource_type(p_path);
 	if (type.is_empty() || ClassDB::is_parent_class(type, "PackedScene") || ClassDB::is_parent_class(type, "Script")) {
 		return;
 	}
 
-	const Ref<Resource> res = ResourceLoader::load(path);
+	const Ref<Resource> res = ResourceLoader::load(p_path);
 	if (res.is_valid() && res.ptr() != InspectorDock::get_inspector_singleton()->get_edited_object()) {
 		EditorNode::get_singleton()->push_item(res.ptr(), "", true);
 	}
