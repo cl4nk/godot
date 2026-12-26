@@ -2826,7 +2826,7 @@ void FileSystemDock::_file_option(int p_option, const Vector<String> &p_selected
 		} break;
 
 		case EXTRA_FOCUS_PATH: {
-			focus_on_filter();
+			focus_on_path();
 		} break;
 		case EXTRA_FOCUS_FILTER: {
 			focus_on_filter();
@@ -3049,7 +3049,7 @@ void FileSystemDock::update_all() {
 }
 
 void FileSystemDock::focus_on_path() {
-	path_bar->edit();
+	path_bar->grab_focus();
 }
 
 void FileSystemDock::focus_on_filter() {

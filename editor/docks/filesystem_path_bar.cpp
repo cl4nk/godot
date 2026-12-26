@@ -32,6 +32,7 @@
 
 #include "core/object/callable_mp.h"
 #include "editor/docks/filesystem_dock.h"
+#include "editor/editor_node.h"
 #include "editor/file_system/editor_file_system.h"
 #include "editor/themes/editor_scale.h"
 #include "scene/gui/box_container.h"
@@ -48,9 +49,12 @@ void FileSystemPathBar::_notification(int p_what) {
 		case NOTIFICATION_THEME_CHANGED:
 		case NOTIFICATION_LAYOUT_DIRECTION_CHANGED: {
 			// Use narrow buttons, to display as many folders as possible.
+			List<StringName> style_names;
+			EditorNode::get_singleton()->get_editor_theme()->get_stylebox_list(SceneStringName(FlatButton), &style_names);
+
 			Ref<Theme> buttons_theme;
 			buttons_theme.instantiate();
-			for (const StringName &style_name : { StringName(CoreStringName(normal)), StringName(SceneStringName(hover)), StringName(SceneStringName(pressed)), StringName("disabled") }) {
+			for (const StringName &style_name : style_names) {
 				Ref<StyleBox> style = get_theme_stylebox(style_name, SceneStringName(FlatButton))->duplicate();
 				style->set_content_margin(SIDE_LEFT, 3 * EDSCALE);
 				style->set_content_margin(SIDE_RIGHT, 3 * EDSCALE);
