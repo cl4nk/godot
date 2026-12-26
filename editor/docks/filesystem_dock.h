@@ -149,6 +149,7 @@ private:
 	};
 
 	bool update_pending = false; // The dock was closed during the last update.
+	Ref<Theme> items_theme; // The editor theme used by the items.
 
 	HashMap<String, TreeItem *> folder_map;
 	inline static HashMap<String, Color> folder_colors;

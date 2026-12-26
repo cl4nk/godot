@@ -533,7 +533,9 @@ void FileSystemDock::_update_display_mode(bool p_force) {
 			}
 			button_file_list_display_mode->hide();
 
-			_update_tree(get_uncollapsed_paths(), false, true, selected_paths);
+			if (old_display_mode != DISPLAY_MODE_TREE_ONLY) {
+				_update_tree(get_uncollapsed_paths(), false, true, selected_paths);
+			}
 			file_list_vb->hide();
 		} break;
 
@@ -576,15 +578,19 @@ void FileSystemDock::_update_display_mode(bool p_force) {
 				_update_file_list(!selected_files.is_empty(), selected_files);
 			} else {
 				tree->ensure_cursor_is_visible();
-
-				// Always update to avoid broken icons, as previous updates
-				// could have happened before the dock was inside the tree.
-				update_all();
 			}
 		} break;
 	}
 
 	old_display_mode = display_mode;
+
+	// Moving the dock also sends the theme notifications, but its items only need an update when the theme is another one.
+	// The first update could have happened before the dock was inside the tree, which leads to broken icons.
+	const Ref<Theme> theme = EditorNode::get_singleton()->get_editor_theme();
+	if (is_inside_tree() && items_theme != theme) {
+		items_theme = theme;
+		update_all();
+	}
 }
 
 void FileSystemDock::_notification(int p_what) {
@@ -4314,7 +4320,7 @@ void FileSystemDock::_update_import_dock() {
 }
 
 void FileSystemDock::_feature_profile_changed() {
-	_update_display_mode(true);
+	update_all();
 }
 
 void FileSystemDock::_project_settings_changed() {
@@ -4887,37 +4893,40 @@ FileSystemDock::FileSystemDock() {
 	scanning_vb->add_child(scanning_progress);
 
 	if (this == singleton) {
+		// Keep them out of the dock, so that they don't slow it down when it's moved.
+		Control *dialogs_parent = EditorNode::get_singleton()->get_gui_base();
+
 		deps_editor = memnew(DependencyEditor);
-		add_child(deps_editor);
+		dialogs_parent->add_child(deps_editor);
 
 		owners_editor = memnew(DependencyEditorOwners());
-		add_child(owners_editor);
+		dialogs_parent->add_child(owners_editor);
 
 		make_dir_dialog = memnew(DirectoryCreateDialog);
-		add_child(make_dir_dialog);
+		dialogs_parent->add_child(make_dir_dialog);
 
 		make_scene_dialog = memnew(SceneCreateDialog);
-		add_child(make_scene_dialog);
+		dialogs_parent->add_child(make_scene_dialog);
 		make_scene_dialog->connect(SceneStringName(confirmed), callable_mp(this, &FileSystemDock::_make_scene_confirm));
 
 		make_script_dialog = memnew(ScriptCreateDialog);
 		make_script_dialog->set_title(TTRC("Create Script"));
-		add_child(make_script_dialog);
+		dialogs_parent->add_child(make_script_dialog);
 		make_script_dialog->connect("script_created", callable_mp(this, &FileSystemDock::_script_or_shader_created));
 
 		make_shader_dialog = memnew(ShaderCreateDialog);
-		add_child(make_shader_dialog);
+		dialogs_parent->add_child(make_shader_dialog);
 		make_shader_dialog->connect("shader_created", callable_mp(this, &FileSystemDock::_script_or_shader_created));
 		make_shader_dialog->connect("shader_include_created", callable_mp(this, &FileSystemDock::_script_or_shader_created));
 
 		new_resource_dialog = memnew(CreateDialog);
-		add_child(new_resource_dialog);
+		dialogs_parent->add_child(new_resource_dialog);
 		new_resource_dialog->set_base_type("Resource");
 		new_resource_dialog->connect("create", callable_mp(this, &FileSystemDock::_resource_created));
 
 		unrecognized_ext_dialog = memnew(AcceptDialog);
 		unrecognized_ext_dialog->set_flag(Window::FLAG_RESIZE_DISABLED, true);
-		add_child(unrecognized_ext_dialog);
+		dialogs_parent->add_child(unrecognized_ext_dialog);
 		unrecognized_ext_dialog->set_text(TTRC("This file extension is not recognized by the editor.\nIf you want to rename it anyway, use your operating system's file manager.\nAfter renaming to an unknown extension, the file won't be shown in the editor anymore.\nTo make the editor recognize this file extension, add it to one of the lists of extensions in Editor Settings > Docks > FileSystem."));
 		Button *settings_button = unrecognized_ext_dialog->add_button(TTRC("Open Editor Settings"), false, "open_editor_settings_docks_filesystem");
 		settings_button->connect("pressed", callable_mp(this, &FileSystemDock::_on_open_editor_settings_file_exts));

@@ -658,7 +658,9 @@ void CreateDialog::_notification(int p_what) {
 
 		case NOTIFICATION_TRANSLATION_CHANGED: {
 			// Update `EditorHelpBit` in case it contains custom text.
-			_update_search();
+			if (is_visible()) {
+				_update_search();
+			}
 		} break;
 
 		case NOTIFICATION_THEME_CHANGED: {
