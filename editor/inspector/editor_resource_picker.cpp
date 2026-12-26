@@ -663,8 +663,9 @@ void EditorResourcePicker::set_create_options(Object *p_menu_node) {
 	if (!base_type.is_empty()) {
 		int idx = 0;
 
+		inheritors_array.clear();
 		_ensure_allowed_types();
-		HashSet<StringName> allowed_types(allowed_types_without_convert);
+		const HashSet<StringName> &allowed_types = allowed_types_without_convert;
 		if (allowed_types.is_empty()) {
 			return;
 		}
