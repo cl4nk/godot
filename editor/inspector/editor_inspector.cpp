@@ -6345,8 +6345,8 @@ void EditorInspector::_notification(int p_what) {
 			changing++;
 
 			if (update_tree_pending) {
-				update_tree();
 				update_tree_pending = false;
+				update_tree(); // Stays pending if the inspector isn't visible.
 			} else {
 				for (const StringName &prop : pending) {
 					if (editor_property_map.has(prop)) {

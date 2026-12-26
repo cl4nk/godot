@@ -203,7 +203,10 @@
 		<constant name="DOCK_SLOT_MAIN_SCREEN" value="11" enum="DockSlot">
 			The editor's main screen.
 		</constant>
-		<constant name="DOCK_SLOT_MAX" value="12" enum="DockSlot">
+		<constant name="DOCK_SLOT_TASKBAR" value="12" enum="DockSlot">
+			The taskbar at the bottom of the editor. Docks in this slot are collapsed until their button is clicked, and are displayed over the rest of the editor.
+		</constant>
+		<constant name="DOCK_SLOT_MAX" value="13" enum="DockSlot">
 			Represents the size of the [enum DockSlot] enum.
 		</constant>
 	</constants>

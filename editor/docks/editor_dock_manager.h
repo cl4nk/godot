@@ -86,6 +86,7 @@ private:
 	friend class EditorDockDragHint;
 	friend class DockShortcutHandler;
 	friend class DockSlotGrid;
+	friend class EditorTaskbar;
 
 	static inline EditorDockManager *singleton = nullptr;
 
@@ -178,7 +179,7 @@ public:
 class DockSlotGrid : public Control {
 	GDCLASS(DockSlotGrid, Control);
 
-	static constexpr Vector2 GRID_SIZE = Vector2(8, 8);
+	static constexpr Vector2 GRID_SIZE = Vector2(8, 9);
 	static constexpr Vector2 MARGINS = Vector2(4, 8);
 	static constexpr Vector2 CELL_SIZE = Vector2(24, 12);
 	static constexpr int TABS_PER_CELL = 3;

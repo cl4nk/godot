@@ -96,6 +96,7 @@ class EditorRunBar;
 class EditorSceneTabs;
 class EditorSelectionHistory;
 class EditorSettingsDialog;
+class EditorTaskbar;
 class EditorTitleBar;
 class ExportTemplateManager;
 class EditorQuickOpenDialog;
@@ -443,6 +444,7 @@ private:
 	Callable palette_file_selected_callback;
 
 	EditorBottomPanel *bottom_panel = nullptr;
+	EditorTaskbar *taskbar = nullptr;
 
 	Tree *disk_changed_list = nullptr;
 	HashSet<String> disk_changed_scenes;
@@ -781,6 +783,7 @@ public:
 	static VSplitContainer *get_top_split() { return singleton->top_split; }
 	static DockSplitContainer *get_center_split() { return singleton->center_split; }
 	static EditorBottomPanel *get_bottom_panel() { return singleton->bottom_panel; }
+	static EditorTaskbar *get_taskbar() { return singleton->taskbar; }
 	static EditorMainScreen *get_editor_main_screen() { return singleton->editor_main_screen; }
 
 	static Button *get_distraction_free_button() { return singleton->distraction_free; }

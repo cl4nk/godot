@@ -45,8 +45,8 @@
 #include "editor/export/editor_export.h"
 #include "editor/file_system/editor_file_system.h"
 #include "editor/file_system/editor_paths.h"
-#include "editor/gui/editor_bottom_panel.h"
 #include "editor/gui/editor_file_dialog.h"
+#include "editor/gui/editor_taskbar.h"
 #include "editor/gui/progress_dialog.h"
 #include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_scale.h"
@@ -971,7 +971,7 @@ void ExportTemplateManager::_install_templates(TreeItem *p_files) {
 		version_list->set_item_disabled(i, true);
 	}
 
-	ProgressIndicator *indicator = EditorNode::get_bottom_panel()->get_progress_indicator();
+	ProgressIndicator *indicator = EditorNode::get_taskbar()->get_progress_indicator();
 	indicator->set_tooltip_text(TTRC("Downloading export templates..."));
 	indicator->set_value(0);
 	indicator->show();
@@ -1040,7 +1040,7 @@ void ExportTemplateManager::_process_download_queue() {
 		downloading_items.clear();
 		set_process_internal(false);
 		_update_install_button();
-		EditorNode::get_bottom_panel()->get_progress_indicator()->hide();
+		EditorNode::get_taskbar()->get_progress_indicator()->hide();
 
 		for (int i = 0; i < version_list->get_item_count(); i++) {
 			version_list->set_item_disabled(i, false);
@@ -1334,7 +1334,7 @@ void ExportTemplateManager::_draw_item_progress(TreeItem *p_item, const Rect2 &p
 void ExportTemplateManager::_notification(int p_what) {
 	switch (p_what) {
 		case NOTIFICATION_READY: {
-			EditorNode::get_bottom_panel()->get_progress_indicator()->connect("clicked", callable_mp(this, &ExportTemplateManager::popup_manager));
+			EditorNode::get_taskbar()->get_progress_indicator()->connect("clicked", callable_mp(this, &ExportTemplateManager::popup_manager));
 		} break;
 
 		case EditorSettings::NOTIFICATION_EDITOR_SETTINGS_CHANGED: {
@@ -1399,7 +1399,7 @@ void ExportTemplateManager::_notification(int p_what) {
 				indeterminate_count--;
 			}
 			progress += indeterminate_count;
-			EditorNode::get_bottom_panel()->get_progress_indicator()->set_value(progress / download_count);
+			EditorNode::get_taskbar()->get_progress_indicator()->set_value(progress / download_count);
 		} break;
 	}
 }

@@ -86,6 +86,7 @@
 #include "editor/gui/editor_file_dialog.h"
 #include "editor/gui/editor_icon_manager.h"
 #include "editor/gui/editor_quick_open_dialog.h"
+#include "editor/gui/editor_taskbar.h"
 #include "editor/gui/editor_title_bar.h"
 #include "editor/gui/editor_toaster.h"
 #include "editor/gui/progress_dialog.h"
@@ -808,6 +809,7 @@ void EditorNode::_update_theme(bool p_skip_creation) {
 
 		editor_main_screen->add_theme_style_override(SceneStringName(panel), theme->get_stylebox(SNAME("Content"), EditorStringName(EditorStyles)));
 		bottom_panel->_theme_changed();
+		taskbar->update_panel();
 		distraction_free->set_button_icon(theme->get_icon(SNAME("DistractionFree"), EditorStringName(EditorIcons)));
 		update_distraction_free_button_theme();
 
@@ -6518,6 +6520,7 @@ void EditorNode::_save_central_editor_layout_to_config(Ref<ConfigFile> p_config_
 	// Bottom panel.
 
 	bottom_panel->save_layout_to_config(p_config_file, EDITOR_NODE_CONFIG_SECTION);
+	taskbar->save_layout_to_config(p_config_file, EDITOR_NODE_CONFIG_SECTION);
 
 	// Debugger tab.
 
@@ -6529,6 +6532,7 @@ void EditorNode::_load_central_editor_layout_from_config(Ref<ConfigFile> p_confi
 	// Bottom panel.
 
 	bottom_panel->load_layout_from_config(p_config_file, EDITOR_NODE_CONFIG_SECTION);
+	taskbar->load_layout_from_config(p_config_file, EDITOR_NODE_CONFIG_SECTION);
 
 	// Debugger tab.
 
@@ -9441,6 +9445,16 @@ EditorNode::EditorNode() {
 	editor_dock_manager->register_dock_slot(bottom_panel);
 	center_split->add_child(bottom_panel);
 	center_split->set_dragger_visibility(SplitContainer::DRAGGER_HIDDEN);
+
+	// Taskbar.
+
+	// Only reserves the space of the bar, because the taskbar covers the editor when one of its docks is open.
+	Control *taskbar_space = memnew(Control);
+	main_vbox->add_child(taskbar_space);
+	taskbar = memnew(EditorTaskbar);
+	taskbar_space->add_child(taskbar);
+	taskbar_space->connect(SceneStringName(resized), callable_mp(taskbar, &EditorTaskbar::update_panel));
+	editor_dock_manager->register_dock_slot(taskbar);
 
 	log = memnew(EditorLog);
 	editor_dock_manager->add_dock(log);

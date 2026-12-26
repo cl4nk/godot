@@ -110,6 +110,7 @@ public:
 	virtual void dock_focused(EditorDock *p_dock, bool p_was_visible) {}
 	virtual void update_visibility();
 	virtual TabStyle get_tab_style() const;
+	virtual EditorDock::DockLayout get_dock_layout(const EditorDock *p_dock) const { return layout; }
 	virtual bool can_switch_dock() const;
 	virtual Rect2 get_floating_dock_rect(EditorDock *p_dock) { return DockTabContainer::get_default_floating_dock_rect(p_dock); }
 	virtual Rect2 get_drag_hint_rect() const { return get_global_rect(); }
@@ -125,7 +126,7 @@ public:
 	int clamp_dock_index(EditorDock *p_dock, int p_index) const;
 
 	// This method should only be called by EditorDock.
-	void move_dock_index(EditorDock *p_dock, int p_to_index, bool p_set_current);
+	virtual void move_dock_index(EditorDock *p_dock, int p_to_index, bool p_set_current);
 
 	void set_dock_context_popup(DockContextPopup *p_popup);
 	EditorDock *get_dock(int p_idx) const;
@@ -136,6 +137,25 @@ public:
 	static Rect2 get_default_floating_dock_rect(EditorDock *p_dock);
 
 	DockTabContainer(int p_slot);
+};
+
+// Container with tabs at the bottom, which only shows its tabs when no dock is selected.
+class CollapsibleDockTabContainer : public DockTabContainer {
+	GDCLASS(CollapsibleDockTabContainer, DockTabContainer);
+
+protected:
+	void _update_popup();
+
+public:
+	virtual void dock_closed(EditorDock *p_dock) override;
+	virtual void dock_focused(EditorDock *p_dock, bool p_was_visible) override;
+	virtual void update_visibility() override { show(); } // The tabs are always visible.
+	virtual TabStyle get_tab_style() const override;
+
+	void collapse() { set_current_tab(-1); }
+	bool is_collapsed() const { return get_current_tab() == -1; }
+
+	CollapsibleDockTabContainer(int p_slot);
 };
 
 class SideDockTabContainer : public DockTabContainer {

@@ -397,6 +397,35 @@ DockTabContainer::DockTabContainer(int p_slot) {
 	get_tab_bar()->connect("tab_button_pressed", callable_mp(this, &DockTabContainer::_tab_button_pressed));
 }
 
+void CollapsibleDockTabContainer::_update_popup() {
+	// The popup is for the current dock.
+	set_popup(is_collapsed() ? nullptr : dock_context_popup);
+}
+
+void CollapsibleDockTabContainer::dock_closed(EditorDock *p_dock) {
+	if (p_dock == get_current_tab_control()) {
+		collapse();
+	}
+}
+
+void CollapsibleDockTabContainer::dock_focused(EditorDock *p_dock, bool p_was_visible) {
+	if (p_was_visible && p_dock->is_visible()) {
+		collapse();
+	}
+}
+
+DockTabContainer::TabStyle CollapsibleDockTabContainer::get_tab_style() const {
+	return (TabStyle)EDITOR_GET("interface/editor/docks/bottom_dock_tab_style").operator int();
+}
+
+CollapsibleDockTabContainer::CollapsibleDockTabContainer(int p_slot) :
+		DockTabContainer(p_slot) {
+	set_tabs_position(TabPosition::POSITION_BOTTOM);
+	set_deselect_enabled(true);
+	set_theme_type_variation("BottomPanel");
+	show();
+}
+
 Rect2 SideDockTabContainer::get_floating_dock_rect(EditorDock *p_dock) {
 	if (p_dock->is_visible_in_tree()) {
 		return DockTabContainer::get_default_floating_dock_rect(p_dock);

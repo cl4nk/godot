@@ -36,8 +36,6 @@
 #include "editor/docks/editor_dock_manager.h"
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
-#include "editor/gui/editor_toaster.h"
-#include "editor/gui/editor_version_button.h"
 #include "editor/scene/editor_scene_tabs.h"
 #include "editor/settings/editor_command_palette.h"
 #include "editor/settings/editor_settings.h"
@@ -69,7 +67,7 @@ void EditorBottomPanel::_on_tab_changed(int p_idx) {
 }
 
 void EditorBottomPanel::_theme_changed() {
-	if (get_current_tab() == -1) {
+	if (is_collapsed()) {
 		// Hide panel when not showing anything.
 		remove_theme_style_override(SceneStringName(panel));
 	} else {
@@ -93,13 +91,8 @@ int EditorBottomPanel::get_bottom_panel_offset() {
 }
 
 void EditorBottomPanel::_repaint() {
-	bool panel_collapsed = get_current_tab() == -1;
-
-	if (panel_collapsed && get_popup()) {
-		set_popup(nullptr);
-	} else if (!panel_collapsed && !get_popup()) {
-		set_popup(dock_context_popup);
-	}
+	const bool panel_collapsed = is_collapsed();
+	_update_popup();
 	if (!panel_collapsed && (previous_tab != -1)) {
 		return;
 	}
@@ -117,22 +110,6 @@ void EditorBottomPanel::_repaint() {
 	} else {
 		_theme_changed();
 	}
-}
-
-void EditorBottomPanel::dock_closed(EditorDock *p_dock) {
-	if (p_dock == get_current_tab_control()) {
-		hide_bottom_panel();
-	}
-}
-
-void EditorBottomPanel::dock_focused(EditorDock *p_dock, bool p_was_visible) {
-	if (p_was_visible && p_dock->is_visible()) {
-		hide_bottom_panel();
-	}
-}
-
-DockTabContainer::TabStyle EditorBottomPanel::get_tab_style() const {
-	return (TabStyle)EDITOR_GET("interface/editor/docks/bottom_dock_tab_style").operator int();
 }
 
 bool EditorBottomPanel::can_switch_dock() const {
@@ -195,12 +172,8 @@ void EditorBottomPanel::make_item_visible(Control *p_item, bool p_visible, bool 
 	dock->set_visible(p_visible);
 }
 
-void EditorBottomPanel::hide_bottom_panel() {
-	set_current_tab(-1);
-}
-
 void EditorBottomPanel::toggle_last_opened_bottom_panel() {
-	set_current_tab(get_current_tab() == -1 ? get_previous_tab() : -1);
+	set_current_tab(is_collapsed() ? get_previous_tab() : -1);
 }
 
 void EditorBottomPanel::_pin_button_toggled(bool p_pressed) {
@@ -286,14 +259,11 @@ void EditorBottomPanel::_on_button_visibility_changed(Button *p_button, EditorDo
 }
 
 EditorBottomPanel::EditorBottomPanel() :
-		DockTabContainer(EditorDock::DOCK_SLOT_BOTTOM) {
+		CollapsibleDockTabContainer(EditorDock::DOCK_SLOT_BOTTOM) {
 	layout = EditorDock::DOCK_LAYOUT_HORIZONTAL;
 	grid_rect = Rect2i(2, 4, 4, 2);
 
 	get_tab_bar()->connect("tab_changed", callable_mp(this, &EditorBottomPanel::_on_tab_changed));
-	set_tabs_position(TabPosition::POSITION_BOTTOM);
-	set_deselect_enabled(true);
-	set_theme_type_variation("BottomPanel");
 
 	add_margin_valid_drop(SIDE_BOTTOM, EditorDock::DOCK_SLOT_BOTTOM_L);
 
@@ -302,25 +272,6 @@ EditorBottomPanel::EditorBottomPanel() :
 	get_internal_container()->add_child(bottom_hbox);
 
 	bottom_hbox->add_child(memnew(VSeparator));
-
-	editor_toaster = memnew(EditorToaster);
-	bottom_hbox->add_child(editor_toaster);
-
-	// NOTE: This is currently used only for ExportTemplateManager and hard-coded for that task.
-	progress_indicator = memnew(ProgressIndicator);
-	progress_indicator->set_v_size_flags(SIZE_SHRINK_CENTER);
-	progress_indicator->hide();
-	bottom_hbox->add_child(progress_indicator);
-
-	EditorVersionButton *version_btn = memnew(EditorVersionButton(EditorVersionButton::FORMAT_BASIC));
-	// Fade out the version label to be less prominent, but still readable.
-	version_btn->set_self_modulate(Color(1, 1, 1, 0.65));
-	version_btn->set_v_size_flags(Control::SIZE_SHRINK_CENTER);
-	bottom_hbox->add_child(version_btn);
-
-	// Add a dummy control node for horizontal spacing.
-	Control *h_spacer = memnew(Control);
-	bottom_hbox->add_child(h_spacer);
 
 	expand_button = memnew(Button);
 	bottom_hbox->add_child(expand_button);
@@ -345,31 +296,4 @@ EditorBottomPanel::~EditorBottomPanel() {
 	for (Button *b : legacy_buttons) {
 		memdelete(b);
 	}
-}
-
-void ProgressIndicator::_notification(int p_what) {
-	if (p_what == NOTIFICATION_THEME_CHANGED) {
-		const Ref<Texture2D> ring_texture = get_editor_theme_icon(SNAME("ProgressRing"));
-		set_progress_texture(ring_texture);
-		set_tint_progress(get_theme_color(SNAME("accent_color"), EditorStringName(Editor)));
-		set_under_texture(ring_texture);
-	}
-}
-
-void ProgressIndicator::_bind_methods() {
-	ADD_SIGNAL(MethodInfo("clicked"));
-}
-
-void ProgressIndicator::gui_input(const Ref<InputEvent> &p_event) {
-	Ref<InputEventMouseButton> mb = p_event;
-	if (mb.is_valid() && mb->is_pressed() && mb->get_button_index() == MouseButton::LEFT) {
-		emit_signal("clicked");
-	}
-}
-
-ProgressIndicator::ProgressIndicator() {
-	set_fill_mode(FILL_CLOCKWISE);
-	set_tint_under(Color());
-	set_step(0.0);
-	set_max(1.0);
 }
