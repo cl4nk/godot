@@ -2804,7 +2804,6 @@ void FileSystemDock::_file_option(int p_option, const Vector<String> &p_selected
 		} break;
 
 		case FILE_MENU_NEW_RESOURCE: {
-			_set_last_used();
 			new_resource_dialog->popup_create(true);
 		} break;
 		case FILE_MENU_NEW_TEXTFILE: {
@@ -4063,6 +4062,9 @@ void FileSystemDock::_inspect_selected_file(const String &p_path, bool p_from_tr
 }
 
 void FileSystemDock::_tree_gui_input(Ref<InputEvent> p_event) {
+	if (p_event->is_pressed()) {
+		_set_last_used(); // The dock may already have the focus.
+	}
 	_inspect_clicked_file(p_event, true);
 
 	Ref<InputEventMouseMotion> mm = p_event;
@@ -4151,6 +4153,9 @@ bool FileSystemDock::_handle_custom_context_callback(Ref<InputEvent> p_event, co
 }
 
 void FileSystemDock::_file_list_gui_input(Ref<InputEvent> p_event) {
+	if (p_event->is_pressed()) {
+		_set_last_used(); // The dock may already have the focus.
+	}
 	_inspect_clicked_file(p_event, false);
 
 	Ref<InputEventMouseMotion> mm = p_event;

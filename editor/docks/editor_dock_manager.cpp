@@ -496,9 +496,9 @@ void EditorDockManager::save_docks_to_config(Ref<ConfigFile> p_layout, const Str
 			continue;
 		}
 
-		// Save closed docks.
+		// Save closed docks, except the ones that will open again when they are enabled.
 		const String name = dock->get_effective_layout_key();
-		if (!dock->transient) {
+		if (!dock->transient && (dock->enabled || !dock->open_when_enabled)) {
 			closed_docks_dump.push_back(name);
 		}
 
@@ -592,6 +592,7 @@ void EditorDockManager::load_docks_from_config(Ref<ConfigFile> p_layout, const S
 
 			if (!dock->enabled) {
 				// Don't open disabled docks.
+				dock->open_when_enabled = !closed_docks.has(name);
 				dock->load_layout_from_config(p_layout, section_name);
 				continue;
 			}
