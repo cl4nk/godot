@@ -167,7 +167,7 @@ void FileSystemPathBar::_add_folder(const String &p_folder, const String &p_name
 	if (has_subfolders || !p_is_last) {
 		Button *arrow_button = _create_button(folder_hb, callable_mp(this, &FileSystemPathBar::_show_subfolders).bind(folders.size() - 1));
 		arrow_button->set_button_icon(get_editor_theme_icon(is_layout_rtl() ? SNAME("GuiTreeArrowLeft") : SNAME("GuiTreeArrowRight")));
-		arrow_button->set_accessibility_name(TTRC("Subfolders"));
+		arrow_button->set_accessibility_name(TTR("Subfolders"));
 		arrow_button->set_disabled(!has_subfolders);
 	}
 }
@@ -233,7 +233,7 @@ FileSystemPathBar::FileSystemPathBar() {
 	add_child(path_hb);
 
 	hidden_folders_button = _create_button(path_hb, callable_mp(this, &FileSystemPathBar::_show_hidden_folders));
-	hidden_folders_button->set_accessibility_name(TTRC("Hidden Folders"));
+	hidden_folders_button->set_accessibility_name(TTR("Hidden Folders"));
 
 	folders_hb = memnew(HBoxContainer);
 	folders_hb->set_mouse_filter(MOUSE_FILTER_IGNORE);
