@@ -2352,9 +2352,15 @@ void CSharpScript::_get_property_list(List<PropertyInfo> *p_properties) const {
 
 #ifdef TOOLS_ENABLED
 void CSharpScript::_resource_path_changed() {
-	// If the script changed its path, update the exports.
-	exports_invalidated = true;
-	_update_exports();
+	// Only the category of the script depends on its path, and it always comes first.
+	if (exported_members_cache.is_empty()) {
+		return;
+	}
+
+	exported_members_cache.front()->get().hint_string = get_path();
+	for (PlaceHolderScriptInstance *instance : placeholders) {
+		_update_exports(instance);
+	}
 }
 #endif
 
