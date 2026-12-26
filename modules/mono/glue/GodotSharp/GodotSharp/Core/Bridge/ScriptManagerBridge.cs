@@ -961,8 +961,7 @@ namespace Godot.Bridge
                         if (rpcFunctions.ContainsKey(methodName))
                             continue;
 
-                        var rpcAttr = method.GetCustomAttributes(inherit: false)
-                            .OfType<RpcAttribute>().FirstOrDefault();
+                        var rpcAttr = method.GetCustomAttribute<RpcAttribute>(inherit: false);
 
                         if (rpcAttr == null)
                             continue;
