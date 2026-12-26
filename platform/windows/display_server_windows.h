@@ -410,6 +410,8 @@ class DisplayServerWindows : public DisplayServer {
 
 	Error _create_window(DisplayServerEnums::WindowID p_window_id, DisplayServerEnums::WindowMode p_mode, uint32_t p_flags, const Rect2i &p_rect, bool p_exclusive, DisplayServerEnums::WindowID p_transient_parent, HWND p_parent_hwnd, bool p_no_redirection_bitmap);
 	void _destroy_window(DisplayServerEnums::WindowID p_window_id); // Destroys only what was needed to be created for the main window. Does not destroy transient parent dependencies or GL/rendering context windows.
+	void _set_window_cloaked(DisplayServerEnums::WindowID p_id, bool p_cloaked);
+	void _window_first_frame_drawn(DisplayServerEnums::WindowID p_id);
 
 	void _window_set_native_icon(const String &p_filename, DisplayServerEnums::WindowID p_window);
 

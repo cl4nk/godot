@@ -54,6 +54,7 @@
 #include "scene/resources/texture.h"
 #include "servers/display/accessibility_server.h"
 #include "servers/rendering/dummy/rasterizer_dummy.h"
+#include "servers/rendering/rendering_server.h"
 
 #if defined(RD_ENABLED)
 #include "servers/rendering/renderer_rd/renderer_compositor_rd.h"
@@ -2025,6 +2026,23 @@ bool DisplayServerWindows::_is_always_on_top_recursive(DisplayServerEnums::Windo
 	return false;
 }
 
+void DisplayServerWindows::_set_window_cloaked(DisplayServerEnums::WindowID p_id, bool p_cloaked) {
+	BOOL value = p_cloaked;
+	::DwmSetWindowAttribute(windows[p_id].hWnd, DWMWA_CLOAK, &value, sizeof(value));
+}
+
+void DisplayServerWindows::_window_first_frame_drawn(DisplayServerEnums::WindowID p_id) {
+	_THREAD_SAFE_METHOD_
+
+	// The window may have been closed in the meantime.
+	if (!windows.has(p_id)) {
+		return;
+	}
+
+	DwmFlush(); // Wait for the frame to reach the compositor.
+	_set_window_cloaked(p_id, false);
+}
+
 void DisplayServerWindows::show_window(DisplayServerEnums::WindowID p_id) {
 	ERR_FAIL_COND(!windows.has(p_id));
 
@@ -2035,6 +2053,12 @@ void DisplayServerWindows::show_window(DisplayServerEnums::WindowID p_id) {
 		_update_window_style(p_id);
 	}
 	wd.initialized = true;
+
+	// Windows displays a new window as a black rectangle until its first frame is drawn, so keep menus and tooltips hidden until then.
+	if (p_id != DisplayServerEnums::MAIN_WINDOW_ID && (wd.no_focus || wd.is_popup) && RenderingServer::get_singleton()->is_render_loop_enabled()) {
+		_set_window_cloaked(p_id, true);
+		RenderingServer::get_singleton()->request_frame_drawn_callback(callable_mp(this, &DisplayServerWindows::_window_first_frame_drawn).bind(p_id));
+	}
 
 	if (wd.maximized) {
 		ShowWindow(wd.hWnd, SW_SHOWMAXIMIZED);
