@@ -47,6 +47,7 @@ private:
 	Ref<Texture2D> indicator_icon;
 
 	float _get_indicator_width() const;
+	float _get_content_margin(Side p_side) const;
 	void _update_indicator();
 	void _draw_indicator();
 

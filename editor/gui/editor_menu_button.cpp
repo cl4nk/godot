@@ -31,7 +31,6 @@
 #include "editor_menu_button.h"
 
 #include "core/object/class_db.h"
-#include "editor/editor_string_names.h"
 #include "scene/resources/style_box.h"
 
 float EditorMenuButton::_get_indicator_width() const {
@@ -40,6 +39,30 @@ float EditorMenuButton::_get_indicator_width() const {
 	}
 	// The dots only cover the middle of their icon, so don't reserve space for its empty sides.
 	return indicator == INDICATOR_MENU ? indicator_icon->get_width() * 0.5f : indicator_icon->get_width();
+}
+
+float EditorMenuButton::_get_content_margin(Side p_side) const {
+	if (!get_theme_constant(SNAME("align_to_largest_stylebox"))) {
+		return _get_current_stylebox()->get_margin(p_side);
+	}
+
+	// Like the button's text and icon, align to the largest margin so the indicator doesn't move when the state changes.
+	static const char *style_names[][2] = {
+		{ "normal", "normal_mirrored" },
+		{ "hover", "hover_mirrored" },
+		{ "pressed", "pressed_mirrored" },
+		{ "hover_pressed", "hover_pressed_mirrored" },
+		{ "disabled", "disabled_mirrored" },
+	};
+	const bool rtl = is_layout_rtl();
+	float margin = 0.0f;
+	for (const char *const(&names)[2] : style_names) {
+		const StringName name = rtl && has_theme_stylebox(names[1]) ? names[1] : names[0];
+		if (has_theme_stylebox(name)) {
+			margin = MAX(margin, get_theme_stylebox(name)->get_margin(p_side));
+		}
+	}
+	return margin;
 }
 
 void EditorMenuButton::_update_indicator() {
@@ -84,13 +107,12 @@ void EditorMenuButton::_draw_indicator() {
 		} break;
 	}
 
-	const Ref<StyleBox> style = _get_current_stylebox();
 	const Size2 size = get_size();
 	const Size2 icon_size = indicator_icon->get_size();
 	const float width = _get_indicator_width();
 
 	Point2 ofs;
-	ofs.x = is_layout_rtl() ? style->get_margin(SIDE_LEFT) : size.width - style->get_margin(SIDE_RIGHT) - width;
+	ofs.x = is_layout_rtl() ? _get_content_margin(SIDE_LEFT) : size.width - _get_content_margin(SIDE_RIGHT) - width;
 	ofs.x -= (icon_size.width - width) * 0.5f;
 	ofs.y = (size.height - icon_size.height) * 0.5f;
 	draw_texture(indicator_icon, ofs.floor(), color);
