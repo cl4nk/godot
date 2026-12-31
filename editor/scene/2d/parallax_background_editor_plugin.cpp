@@ -34,6 +34,7 @@
 #include "editor/docks/scene_tree_dock.h"
 #include "editor/editor_node.h"
 #include "editor/editor_undo_redo_manager.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/scene/canvas_item_editor_plugin.h"
 #include "scene/2d/parallax_2d.h"
 #include "scene/2d/parallax_background.h"
@@ -130,7 +131,7 @@ ParallaxBackgroundEditorPlugin::ParallaxBackgroundEditorPlugin() {
 	toolbar->hide();
 	add_control_to_container(CONTAINER_CANVAS_EDITOR_MENU, toolbar);
 
-	menu = memnew(MenuButton);
+	menu = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	menu->get_popup()->add_item(TTR("Convert to Parallax2D"), MENU_CONVERT_TO_PARALLAX_2D);
 	menu->set_text(TTR("ParallaxBackground"));
 	menu->set_switch_on_hover(true);

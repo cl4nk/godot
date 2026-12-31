@@ -39,6 +39,7 @@
 #include "editor/editor_string_names.h"
 #include "editor/editor_undo_redo_manager.h"
 #include "editor/file_system/editor_file_system.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/inspector/editor_resource_preview.h"
 #include "editor/settings/editor_command_palette.h"
 #include "editor/settings/editor_settings.h"
@@ -795,7 +796,7 @@ ImportDock::ImportDock() {
 	import_as->set_accessibility_name(TTRC("Import As:"));
 	hb->add_child(import_as);
 	import_as->set_h_size_flags(SIZE_EXPAND_FILL);
-	preset = memnew(MenuButton);
+	preset = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	preset->set_text(TTRC("Preset"));
 	preset->set_disabled(true);
 	preset->get_popup()->connect("index_pressed", callable_mp(this, &ImportDock::_preset_selected));

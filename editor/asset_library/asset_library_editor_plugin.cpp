@@ -45,6 +45,7 @@
 #include "editor/editor_string_names.h"
 #include "editor/file_system/editor_paths.h"
 #include "editor/gui/editor_file_dialog.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/project_manager/project_manager.h"
 #include "editor/settings/editor_settings.h"
 #include "editor/settings/project_settings_editor.h"
@@ -2302,7 +2303,7 @@ EditorAssetLibrary::EditorAssetLibrary(bool p_templates_only) {
 
 	search_hb2->add_child(memnew(VSeparator));
 
-	licenses = memnew(MenuButton);
+	licenses = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_SELECTION));
 	licenses->set_text(TTRC("Licenses"));
 	licenses->set_disabled(true);
 	licenses->set_flat(false);

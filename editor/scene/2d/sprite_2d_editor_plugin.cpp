@@ -36,6 +36,7 @@
 #include "editor/docks/scene_tree_dock.h"
 #include "editor/editor_node.h"
 #include "editor/editor_undo_redo_manager.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/gui/editor_zoom_widget.h"
 #include "editor/scene/canvas_item_editor_plugin.h"
 #include "editor/settings/editor_settings.h"
@@ -628,7 +629,7 @@ Sprite2DEditor::Sprite2DEditor() {
 	CanvasItemEditor::get_singleton()->add_control_to_menu_panel(top_hb);
 
 	// Options definition
-	options = memnew(MenuButton);
+	options = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 
 	top_hb->add_child(options);
 

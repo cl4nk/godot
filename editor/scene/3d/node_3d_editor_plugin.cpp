@@ -47,6 +47,7 @@
 #include "editor/editor_string_names.h"
 #include "editor/editor_undo_redo_manager.h"
 #include "editor/gui/editor_icon_manager.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/gui/editor_spin_slider.h"
 #include "editor/gui/editor_toolbar_group.h"
 #include "editor/plugins/editor_plugin_list.h"
@@ -3679,7 +3680,7 @@ Node3DEditor::Node3DEditor() {
 
 	PopupMenu *p;
 
-	transform_menu = memnew(MenuButton);
+	transform_menu = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	transform_menu->set_flat(false);
 	transform_menu->set_theme_type_variation("FlatMenuButton");
 	transform_menu->set_text(TTRC("Transform"));
@@ -3695,7 +3696,7 @@ Node3DEditor::Node3DEditor() {
 
 	p->connect(SceneStringName(id_pressed), callable_mp(this, &Node3DEditor::_menu_item_pressed));
 
-	view_layout_menu = memnew(MenuButton);
+	view_layout_menu = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	view_layout_menu->set_flat(false);
 	view_layout_menu->set_theme_type_variation("FlatMenuButton");
 	// TRANSLATORS: Noun, name of the 2D/3D View menus.
@@ -3709,6 +3710,8 @@ Node3DEditor::Node3DEditor() {
 	textures_button = memnew(Button);
 	textures_button_separator = memnew(VSeparator);
 	textures_button->set_text(TTRC("Textures"));
+	textures_button->set_button_icon(EditorIconManager::get_icon(SNAME("GuiTabMenuHl")));
+	textures_button->set_icon_alignment(HORIZONTAL_ALIGNMENT_RIGHT);
 	textures_button->set_tooltip_text(TTRC("Edit texture streaming quality settings."));
 	textures_button->set_theme_type_variation(SceneStringName(FlatButton));
 	textures_button->connect(SceneStringName(pressed), callable_mp(this, &Node3DEditor::_textures_button_pressed));

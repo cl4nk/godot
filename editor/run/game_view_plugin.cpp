@@ -46,6 +46,7 @@
 #include "editor/editor_string_names.h"
 #include "editor/gui/editor_bottom_panel.h"
 #include "editor/gui/editor_icon_manager.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/gui/editor_toaster.h"
 #include "editor/gui/editor_toolbar_group.h"
 #include "editor/gui/window_wrapper.h"
@@ -945,6 +946,8 @@ void GameView::_update_speed_state_size() {
 	for (const String lbl : time_scale_label) {
 		min_size = MAX(speed_state_button->get_minimum_size_for_text_and_icon(vformat(U"%s×", lbl), Ref<Texture2D>()).x, min_size);
 	}
+	// Also reserve the space used by the dropdown indicator.
+	min_size += speed_state_button->get_minimum_size().x - speed_state_button->get_minimum_size_for_text_and_icon(String(), Ref<Texture2D>()).x;
 	speed_state_button->set_custom_minimum_size(Vector2(min_size, 0));
 }
 
@@ -1600,7 +1603,7 @@ GameView::GameView(Ref<GameViewDebugger> p_debugger, EmbeddedProcessBase *p_embe
 
 	process_hb->add_child(memnew(VSeparator));
 
-	speed_state_button = memnew(MenuButton);
+	speed_state_button = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_SELECTION));
 	process_hb->add_child(speed_state_button);
 	speed_state_button->set_text(U"1.0×");
 	speed_state_button->set_flat(false);

@@ -39,6 +39,7 @@
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
 #include "editor/editor_undo_redo_manager.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/gui/editor_spin_slider.h"
 #include "editor/scene/canvas_item_editor_plugin.h"
 #include "editor/settings/editor_settings.h"
@@ -1006,7 +1007,7 @@ CurveEditor::CurveEditor() {
 	toolbar->add_child(snap_count_edit);
 	snap_count_edit->connect(SceneStringName(value_changed), callable_mp(this, &CurveEditor::_set_snap_count));
 
-	presets_button = memnew(MenuButton);
+	presets_button = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	presets_button->set_text(TTR("Presets"));
 	presets_button->set_switch_on_hover(true);
 	presets_button->set_h_size_flags(SIZE_EXPAND | SIZE_SHRINK_END);

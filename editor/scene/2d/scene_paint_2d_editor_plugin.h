@@ -38,6 +38,7 @@ class BaseButton;
 class CheckBox;
 class SpinBox;
 class ItemList;
+class MenuButton;
 class OptionButton;
 
 class ScenePaint2DEditor : public Control {
@@ -109,7 +110,7 @@ class ScenePaint2DEditor : public Control {
 	OptionButton *recent_scenes_button = nullptr;
 	Button *edit_properties_button = nullptr;
 
-	Button *advanced_settings_button = nullptr;
+	MenuButton *advanced_settings_button = nullptr;
 
 	Node2D *selected_scene = nullptr;
 
@@ -160,7 +161,6 @@ class ScenePaint2DEditor : public Control {
 	void _edit_properties_toggled(bool p_pressed);
 	void _edit_properties();
 
-	void _advanced_settings_pressed();
 	void _advanced_settings_id_pressed(int p_id);
 	void _grid_toggled(bool p_toggled);
 	void _paint_mode_changed(int p_mode);

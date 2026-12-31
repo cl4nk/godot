@@ -38,6 +38,7 @@
 #include "core/string/string_builder.h"
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/script/script_editor_navigation_marker.h"
 #include "editor/script/syntax_highlighters.h"
 #include "editor/settings/editor_settings.h"
@@ -2027,7 +2028,7 @@ CodeTextEditor::CodeTextEditor() {
 	status_bar->add_child(memnew(VSeparator));
 
 	// Zoom
-	zoom_button = memnew(MenuButton);
+	zoom_button = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_SELECTION));
 	status_bar->add_child(zoom_button);
 	zoom_button->set_flat(false);
 	zoom_button->set_theme_type_variation("FlatMenuButton");

@@ -38,6 +38,7 @@
 #include "editor/docks/editor_dock_manager.h"
 #include "editor/editor_node.h"
 #include "editor/editor_undo_redo_manager.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/gui/editor_zoom_widget.h"
 #include "editor/scene/canvas_item_editor_plugin.h"
 #include "editor/settings/editor_command_palette.h"
@@ -1485,7 +1486,7 @@ Polygon2DEditor::Polygon2DEditor() {
 	toolbar->add_child(space);
 	space->set_h_size_flags(SIZE_EXPAND_FILL);
 
-	edit_menu = memnew(MenuButton);
+	edit_menu = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	toolbar->add_child(edit_menu);
 	edit_menu->set_flat(false);
 	edit_menu->set_theme_type_variation("FlatMenuButton");

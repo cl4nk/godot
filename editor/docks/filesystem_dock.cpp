@@ -55,6 +55,7 @@
 #include "editor/gui/create_dialog.h"
 #include "editor/gui/directory_create_dialog.h"
 #include "editor/gui/editor_dir_dialog.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/import/3d/scene_import_settings.h"
 #include "editor/inspector/editor_context_menu_plugin.h"
 #include "editor/inspector/editor_resource_preview.h"
@@ -4390,7 +4391,7 @@ Dictionary FileSystemDock::get_assigned_folder_colors() const {
 }
 
 MenuButton *FileSystemDock::_create_file_menu_button() {
-	MenuButton *button = memnew(MenuButton);
+	MenuButton *button = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_SELECTION));
 	button->set_flat(false);
 	button->set_theme_type_variation("FlatMenuButton");
 	button->set_tooltip_text(TTRC("Sort Files"));

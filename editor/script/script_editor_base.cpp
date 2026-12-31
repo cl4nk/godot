@@ -34,6 +34,7 @@
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "editor/editor_node.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/script/find_in_files.h"
 #include "editor/script/script_editor_navigation_marker.h"
 #include "editor/script/script_editor_plugin.h"
@@ -192,7 +193,7 @@ void TextEditorBase::EditMenus::_bookmark_item_pressed(int p_idx) {
 TextEditorBase::EditMenus::EditMenus(DocumentEditorContainer *p_document_editor_container) {
 	document_editor_container = p_document_editor_container;
 
-	edit_menu = memnew(MenuButton);
+	edit_menu = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	edit_menu->set_flat(false);
 	edit_menu->set_theme_type_variation("FlatMenuButton");
 	edit_menu->set_text(TTRC("Edit"));
@@ -257,7 +258,7 @@ TextEditorBase::EditMenus::EditMenus(DocumentEditorContainer *p_document_editor_
 	highlighter_menu->connect("about_to_popup", callable_mp(this, &EditMenus::_update_highlighter_menu));
 	highlighter_menu->connect(SceneStringName(id_pressed), callable_mp(this, &EditMenus::_change_syntax_highlighter));
 
-	search_menu = memnew(MenuButton);
+	search_menu = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	search_menu->set_flat(false);
 	search_menu->set_theme_type_variation("FlatMenuButton");
 	search_menu->set_text(TTRC("Search"));
@@ -273,7 +274,7 @@ TextEditorBase::EditMenus::EditMenus(DocumentEditorContainer *p_document_editor_
 	search_menu->get_popup()->add_shortcut(ED_GET_SHORTCUT("editor/replace_in_files"), REPLACE_IN_FILES);
 	search_menu->get_popup()->connect(SceneStringName(id_pressed), callable_mp(this, &EditMenus::_edit_option));
 
-	goto_menu = memnew(MenuButton);
+	goto_menu = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	goto_menu->set_flat(false);
 	goto_menu->set_theme_type_variation("FlatMenuButton");
 	goto_menu->set_text(TTRC("Go To"));

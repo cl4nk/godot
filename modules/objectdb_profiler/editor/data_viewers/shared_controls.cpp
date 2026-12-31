@@ -33,6 +33,7 @@
 #include "core/object/callable_mp.h"
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/themes/editor_scale.h"
 #include "scene/gui/label.h"
 #include "scene/gui/line_edit.h"
@@ -176,7 +177,7 @@ TreeSortAndFilterBar::TreeSortAndFilterBar(Tree *p_managed_tree, const String &p
 	add_child(filter_edit);
 	filter_edit->connect(SceneStringName(text_changed), callable_mp(this, &TreeSortAndFilterBar::_filter_changed));
 
-	sort_button = memnew(MenuButton);
+	sort_button = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_SELECTION));
 	sort_button->set_visible(false);
 	sort_button->set_flat(false);
 	sort_button->set_theme_type_variation("FlatMenuButton");

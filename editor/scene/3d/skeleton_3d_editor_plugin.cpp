@@ -38,6 +38,7 @@
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
 #include "editor/editor_undo_redo_manager.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/inspector/editor_properties.h"
 #include "editor/inspector/editor_properties_vector.h"
 #include "editor/scene/3d/node_3d_editor_plugin.h"
@@ -1118,7 +1119,7 @@ void Skeleton3DEditor::create_editors() {
 	ne->add_control_to_menu_panel(topmenu_bar);
 
 	// Create Skeleton Option in Top Menu Bar.
-	skeleton_options = memnew(MenuButton);
+	skeleton_options = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	skeleton_options->set_flat(false);
 	skeleton_options->set_theme_type_variation("FlatMenuButtonNoIconTint");
 	topmenu_bar->add_child(skeleton_options);

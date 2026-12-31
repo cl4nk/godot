@@ -58,6 +58,7 @@
 #include "editor/file_system/editor_paths.h"
 #include "editor/gui/code_editor.h"
 #include "editor/gui/editor_file_dialog.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/gui/editor_toaster.h"
 #include "editor/gui/filter_line_edit.h"
 #include "editor/gui/window_wrapper.h"
@@ -4089,7 +4090,7 @@ DocumentEditorContainer::DocumentEditorContainer(bool p_is_main_editor, const St
 	VSeparator *sep = memnew(VSeparator);
 	menu_hb->add_child(sep);
 
-	file_menu = memnew(MenuButton);
+	file_menu = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	file_menu->set_flat(false);
 	file_menu->set_theme_type_variation("FlatMenuButton");
 	file_menu->set_text(TTRC("File"));
@@ -4138,7 +4139,7 @@ DocumentEditorContainer::DocumentEditorContainer(bool p_is_main_editor, const St
 	}
 	file_menu->get_popup()->add_submenu_node_item(TTRC("Theme"), theme_submenu, FILE_MENU_THEME_SUBMENU);
 
-	script_search_menu = memnew(MenuButton);
+	script_search_menu = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	script_search_menu->set_flat(false);
 	script_search_menu->set_theme_type_variation("FlatMenuButton");
 	script_search_menu->set_text(TTRC("Search"));
@@ -4148,7 +4149,7 @@ DocumentEditorContainer::DocumentEditorContainer(bool p_is_main_editor, const St
 	menu_hb->add_child(script_search_menu);
 
 	if (is_main_editor) {
-		MenuButton *debug_menu_btn = memnew(MenuButton);
+		MenuButton *debug_menu_btn = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 		debug_menu_btn->set_flat(false);
 		debug_menu_btn->set_theme_type_variation("FlatMenuButton");
 		menu_hb->add_child(debug_menu_btn);

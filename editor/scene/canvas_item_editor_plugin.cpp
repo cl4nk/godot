@@ -47,6 +47,7 @@
 #include "editor/editor_string_names.h"
 #include "editor/editor_undo_redo_manager.h"
 #include "editor/gui/create_dialog.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/gui/editor_quick_open_dialog.h"
 #include "editor/gui/editor_toaster.h"
 #include "editor/gui/editor_toolbar_group.h"
@@ -4301,7 +4302,7 @@ CanvasItemEditor::CanvasItemEditor() {
 	skeleton_menu_hbox->set_anchors_and_offsets_preset(Control::PRESET_FULL_RECT);
 	main_flow->add_child(skeleton_menu_hbox);
 
-	skeleton_menu = memnew(MenuButton);
+	skeleton_menu = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	skeleton_menu->set_flat(false);
 	skeleton_menu->set_theme_type_variation("FlatMenuButton");
 	skeleton_menu->set_shortcut_context(this);
@@ -4322,7 +4323,7 @@ CanvasItemEditor::CanvasItemEditor() {
 	view_menu_hbox->set_anchors_and_offsets_preset(Control::PRESET_FULL_RECT);
 	main_flow->add_child(view_menu_hbox);
 
-	view_menu = memnew(MenuButton);
+	view_menu = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	view_menu->set_flat(false);
 	view_menu->set_theme_type_variation("FlatMenuButton");
 	// TRANSLATORS: Noun, name of the 2D/3D View menus.

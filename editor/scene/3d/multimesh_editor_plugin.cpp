@@ -34,6 +34,7 @@
 #include "core/templates/rb_map.h"
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/scene/3d/node_3d_editor_plugin.h"
 #include "editor/scene/scene_tree_editor.h"
 #include "scene/3d/mesh_instance_3d.h"
@@ -269,7 +270,7 @@ void MultiMeshEditor::_browse(bool p_source) {
 }
 
 MultiMeshEditor::MultiMeshEditor() {
-	options = memnew(MenuButton);
+	options = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	options->set_switch_on_hover(true);
 	Node3DEditor::get_singleton()->add_control_to_menu_panel(options);
 
