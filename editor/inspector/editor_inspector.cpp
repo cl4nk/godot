@@ -1965,6 +1965,17 @@ void EditorInspectorCategory::_notification(int p_what) {
 			}
 		} break;
 
+		case NOTIFICATION_MOUSE_ENTER: {
+			if (folded && get_viewport()->gui_is_dragging()) {
+				drag_unfold_timer->start(EDITOR_GET("interface/editor/timers/dragging_hover_wait_seconds"));
+			}
+		} break;
+
+		case NOTIFICATION_MOUSE_EXIT:
+		case NOTIFICATION_DRAG_END: {
+			drag_unfold_timer->stop();
+		} break;
+
 		case NOTIFICATION_TRANSLATION_CHANGED: {
 			if (is_favorite) {
 				label = TTR("Favorites");
@@ -2106,6 +2117,12 @@ void EditorInspectorCategory::fold() {
 
 void EditorInspectorCategory::unfold() {
 	_set_folded(false);
+}
+
+void EditorInspectorCategory::reset_timer() {
+	if (!drag_unfold_timer->is_stopped()) {
+		drag_unfold_timer->start();
+	}
 }
 
 Control *EditorInspectorCategory::make_custom_tooltip(const String &p_text) const {
@@ -2301,6 +2318,11 @@ void EditorInspectorCategory::gui_input(const Ref<InputEvent> &p_event) {
 
 EditorInspectorCategory::EditorInspectorCategory() {
 	set_focus_mode(FOCUS_ACCESSIBILITY);
+
+	drag_unfold_timer = memnew(Timer);
+	drag_unfold_timer->set_one_shot(true);
+	add_child(drag_unfold_timer);
+	drag_unfold_timer->connect("timeout", callable_mp(this, &EditorInspectorCategory::unfold));
 }
 
 ////////////////////////////////////////////////
@@ -4748,6 +4770,7 @@ void EditorInspector::update_tree() {
 			category->set_property_info(p);
 			category->set_color_level(category_color_level);
 			categories.push_back(category);
+			get_root_inspector()->get_v_scroll_bar()->connect(SceneStringName(value_changed), callable_mp(category, &EditorInspectorCategory::reset_timer).unbind(1));
 
 			VBoxContainer *category_parent = is_custom_category ? class_content_vbox : main_vbox;
 			category_parent->add_child(category);

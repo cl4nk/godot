@@ -440,6 +440,7 @@ class EditorInspectorCategory : public Control {
 	VBoxContainer *content_vbox = nullptr;
 	String fold_key; // Empty if the category can't be folded.
 	bool folded = false;
+	Timer *drag_unfold_timer = nullptr;
 
 	bool _is_foldable() const;
 	Ref<Texture2D> _get_arrow() const;
@@ -473,6 +474,7 @@ public:
 	void update_content_visibility();
 	void fold();
 	void unfold();
+	void reset_timer();
 
 	virtual Size2 get_minimum_size() const override;
 	virtual Control *make_custom_tooltip(const String &p_text) const override;
