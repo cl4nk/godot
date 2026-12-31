@@ -803,14 +803,15 @@ void EditorProperty::_notification(int p_what) {
 			Node *prev_parent = nullptr;
 			while (parent && parent != inspector) {
 				if (prev_parent && parent->get_meta(SNAME("_has_categories"), false).operator bool()) {
-					for (int i = prev_parent->get_index() - 1; i >= 0; i--) {
-						EditorInspectorCategory *category = Object::cast_to<EditorInspectorCategory>(parent->get_child(i));
-						if (category) {
-							category->register_property(this);
-							break;
-						}
+					EditorInspectorCategory *category = nullptr;
+					for (int i = prev_parent->get_index() - 1; i >= 0 && !category; i--) {
+						category = Object::cast_to<EditorInspectorCategory>(parent->get_child(i));
 					}
-					break;
+					if (category) {
+						category->register_property(this);
+						break;
+					}
+					// No category above in this container, so the property belongs to the category the container is the content of.
 				}
 
 				EditorInspectorSection *section = Object::cast_to<EditorInspectorSection>(parent);
@@ -1958,6 +1959,10 @@ void EditorInspectorCategory::_notification(int p_what) {
 
 			AccessibilityServer::get_singleton()->update_set_popup_type(ae, AccessibilityServerEnums::AccessibilityPopupType::POPUP_MENU);
 			AccessibilityServer::get_singleton()->update_add_action(ae, AccessibilityServerEnums::AccessibilityAction::ACTION_SHOW_CONTEXT_MENU, callable_mp(this, &EditorInspectorCategory::_accessibility_action_menu));
+			if (_is_foldable()) {
+				AccessibilityServer::get_singleton()->update_add_action(ae, AccessibilityServerEnums::AccessibilityAction::ACTION_COLLAPSE, callable_mp(this, &EditorInspectorCategory::_accessibility_action_collapse));
+				AccessibilityServer::get_singleton()->update_add_action(ae, AccessibilityServerEnums::AccessibilityAction::ACTION_EXPAND, callable_mp(this, &EditorInspectorCategory::_accessibility_action_expand));
+			}
 		} break;
 
 		case NOTIFICATION_TRANSLATION_CHANGED: {
@@ -1989,11 +1994,24 @@ void EditorInspectorCategory::_notification(int p_what) {
 			if (icon.is_valid()) {
 				w += hs + icon_size;
 			}
-			w = MIN(w, get_size().width - sb->get_minimum_size().width);
-
-			int ofs = (get_size().width - w) / 2;
 
 			float v_margin_offset = sb->get_content_margin(SIDE_TOP) - sb->get_content_margin(SIDE_BOTTOM);
+			float available_width = get_size().width - sb->get_minimum_size().width;
+
+			if (_is_foldable()) {
+				Ref<Texture2D> arrow = _get_arrow();
+				Point2 arrow_pos = Point2(sb->get_content_margin(SIDE_LEFT) + hs, (get_size().height - arrow->get_height()) / 2 + v_margin_offset).round();
+				if (is_layout_rtl()) {
+					arrow_pos.x = get_size().width - arrow_pos.x - arrow->get_width();
+				}
+				draw_texture(arrow, arrow_pos);
+
+				// Reserve the space on both sides, to keep the label centered.
+				available_width -= 2 * (arrow->get_width() + 2 * hs);
+			}
+			w = CLAMP(w, 0, MAX(0, available_width));
+
+			int ofs = (get_size().width - w) / 2;
 
 			if (icon.is_valid()) {
 				Size2 rect_size = Size2(icon_size, icon_size);
@@ -2028,6 +2046,66 @@ void EditorInspectorCategory::_notification(int p_what) {
 
 void EditorInspectorCategory::_accessibility_action_menu(const Variant &p_data) {
 	_popup_context_menu(get_screen_position());
+}
+
+void EditorInspectorCategory::_accessibility_action_collapse(const Variant &p_data) {
+	fold();
+}
+
+void EditorInspectorCategory::_accessibility_action_expand(const Variant &p_data) {
+	unfold();
+}
+
+bool EditorInspectorCategory::_is_foldable() const {
+	return !fold_key.is_empty() && content_vbox && content_vbox->get_child_count() > 0;
+}
+
+Ref<Texture2D> EditorInspectorCategory::_get_arrow() const {
+	if (!folded) {
+		return theme_cache.arrow;
+	}
+	return is_layout_rtl() ? theme_cache.arrow_collapsed_mirrored : theme_cache.arrow_collapsed;
+}
+
+void EditorInspectorCategory::_set_folded(bool p_folded) {
+	if (!_is_foldable() || folded == p_folded) {
+		return;
+	}
+	folded = p_folded;
+
+	// Shared by all the objects, so that a class stays folded when selecting another node.
+	PackedStringArray folded_categories = EditorSettings::get_singleton()->get_project_metadata("inspector", "folded_categories", PackedStringArray());
+	if (folded) {
+		folded_categories.push_back(fold_key);
+	} else {
+		folded_categories.erase(fold_key);
+	}
+	EditorSettings::get_singleton()->set_project_metadata("inspector", "folded_categories", folded_categories);
+
+	update_content_visibility();
+}
+
+void EditorInspectorCategory::setup_content(VBoxContainer *p_content_vbox, const String &p_fold_key) {
+	content_vbox = p_content_vbox;
+	fold_key = p_fold_key;
+	if (!fold_key.is_empty()) {
+		const PackedStringArray folded_categories = EditorSettings::get_singleton()->get_project_metadata("inspector", "folded_categories", PackedStringArray());
+		folded = folded_categories.has(fold_key);
+	}
+}
+
+void EditorInspectorCategory::update_content_visibility() {
+	// Also hide it when empty, as it would still take some space for the separation.
+	content_vbox->set_visible(!folded && content_vbox->get_child_count() > 0);
+	queue_redraw();
+}
+
+void EditorInspectorCategory::fold() {
+	_set_folded(true);
+}
+
+void EditorInspectorCategory::unfold() {
+	_set_folded(false);
 }
 
 Control *EditorInspectorCategory::make_custom_tooltip(const String &p_text) const {
@@ -2210,6 +2288,14 @@ void EditorInspectorCategory::gui_input(const Ref<InputEvent> &p_event) {
 	const Ref<InputEventMouseButton> &mb = p_event;
 	if (mb.is_valid() && mb->is_pressed() && mb->get_button_index() == MouseButton::RIGHT) {
 		_popup_context_menu(get_screen_position() + mb->get_position());
+	}
+
+	const Ref<InputEventKey> &k = p_event;
+	const bool clicked = mb.is_valid() && mb->is_pressed() && mb->get_button_index() == MouseButton::LEFT;
+	const bool accepted = k.is_valid() && k->is_pressed() && k->is_action("ui_accept", true);
+	if ((clicked || accepted) && _is_foldable()) {
+		accept_event();
+		_set_folded(!folded);
 	}
 }
 
@@ -4089,6 +4175,9 @@ void EditorInspector::initialize_category_theme(EditorInspectorCategory::ThemeCa
 	p_cache.bold_font = p_control->get_theme_font(SNAME("bold"), EditorStringName(EditorFonts));
 	p_cache.bold_font_size = p_control->get_theme_font_size(SNAME("bold_size"), EditorStringName(EditorFonts));
 
+	p_cache.arrow = p_control->get_theme_icon(SNAME("arrow"), SNAME("Tree"));
+	p_cache.arrow_collapsed = p_control->get_theme_icon(SNAME("arrow_collapsed"), SNAME("Tree"));
+	p_cache.arrow_collapsed_mirrored = p_control->get_theme_icon(SNAME("arrow_collapsed_mirrored"), SNAME("Tree"));
 	p_cache.icon_copy = p_control->get_editor_theme_icon(SNAME("ActionCopy"));
 	p_cache.icon_paste = p_control->get_editor_theme_icon(SNAME("ActionPaste"));
 
@@ -4500,6 +4589,10 @@ void EditorInspector::update_tree() {
 	int section_depth = 0;
 	bool disable_favorite = false;
 	VBoxContainer *category_vbox = nullptr;
+	VBoxContainer *content_vbox = main_vbox; // Content of the current category.
+	VBoxContainer *class_content_vbox = main_vbox; // Content of the current class, which includes its custom categories.
+	String class_fold_key;
+	bool edited_class_found = false;
 
 	List<PropertyInfo> plist;
 	object->get_property_list(&plist, true);
@@ -4580,7 +4673,14 @@ void EditorInspector::update_tree() {
 			// Otherwise the category was probably added via `@export_category` or `_get_property_list()`.
 			const bool is_custom_category = p.hint_string.is_empty();
 
+			// The first class is the one of the edited object, unless it's an editor-only proxy (e.g. `MultiNodeEdit`).
+			const bool is_edited_class = !is_custom_category && !edited_class_found && (!ClassDB::class_exists(p.name) || ClassDB::is_class_exposed(p.name));
+			if (is_edited_class) {
+				edited_class_found = true;
+			}
+
 			// Iterate over remaining properties. If no properties in category, skip the category.
+			// The class of the edited object is always kept, so that it can be identified.
 			List<PropertyInfo>::Element *N = E_property->next();
 			bool valid = true;
 			while (N) {
@@ -4596,7 +4696,7 @@ void EditorInspector::update_tree() {
 				}
 				N = N->next();
 			}
-			if (!valid) {
+			if (!valid && !is_edited_class) {
 				continue; // Empty, ignore it.
 			}
 
@@ -4640,8 +4740,24 @@ void EditorInspector::update_tree() {
 			EditorInspectorCategory *category = memnew(EditorInspectorCategory);
 			category->set_property_info(p);
 			category->set_color_level(category_color_level);
-			main_vbox->add_child(category);
+			categories.push_back(category);
+
+			VBoxContainer *category_parent = is_custom_category ? class_content_vbox : main_vbox;
+			category_parent->add_child(category);
+			content_vbox = memnew(VBoxContainer);
+			content_vbox->set_theme_type_variation(SNAME("EditorInspectorContainer"));
+			category_parent->add_child(content_vbox);
 			category_vbox = nullptr; // Reset.
+
+			String fold_key;
+			if (is_custom_category) {
+				fold_key = class_fold_key + "::" + p.name;
+			} else {
+				fold_key = p.hint_string;
+				class_fold_key = fold_key;
+				class_content_vbox = content_vbox;
+			}
+			category->setup_content(content_vbox, use_folding ? fold_key : String());
 
 			// Set the category info.
 			category->set_tooltip_text(category_tooltip);
@@ -4652,7 +4768,7 @@ void EditorInspector::update_tree() {
 			// Add editors at the start of a category.
 			for (Ref<EditorInspectorPlugin> &ped : valid_plugins) {
 				ped->parse_category(object, p.name);
-				_parse_added_editors(main_vbox, nullptr, ped);
+				_parse_added_editors(content_vbox, nullptr, ped);
 			}
 
 			continue;
@@ -4664,8 +4780,9 @@ void EditorInspector::update_tree() {
 		}
 
 		if (p.name == "script") {
-			// Script should go into its own category.
+			// Script should go into its own category, outside of the content of the last class.
 			category_vbox = nullptr;
+			content_vbox = main_vbox;
 		}
 
 		if (p.usage & PROPERTY_USAGE_HIGH_END_GFX && RS::get_singleton()->is_low_end()) {
@@ -4820,7 +4937,7 @@ void EditorInspector::update_tree() {
 			category_vbox = memnew(VBoxContainer);
 			category_vbox->set_theme_type_variation(SNAME("EditorPropertyContainer"));
 			category_vbox->hide();
-			main_vbox->add_child(category_vbox);
+			content_vbox->add_child(category_vbox);
 		}
 
 		// Find the correct section/vbox to add the property editor to.
@@ -5369,6 +5486,11 @@ void EditorInspector::update_tree() {
 		}
 	}
 
+	// Only done now, as controls can't grab the focus back while hidden.
+	for (EditorInspectorCategory *category : categories) {
+		category->update_content_visibility();
+	}
+
 	if (!hide_metadata && !object->call(SNAME("_hide_metadata_from_inspector"))) {
 		// Add 4px of spacing between the "Add Metadata" button and the content above it.
 		Control *spacer = memnew(Control);
@@ -5453,6 +5575,7 @@ void EditorInspector::_clear(bool p_hide_plugins) {
 	property_focusable = -1;
 	editor_property_map.clear();
 	sections.clear();
+	categories.clear();
 	pending.clear();
 	restart_request_props.clear();
 
@@ -5632,6 +5755,9 @@ void EditorInspector::collapse_all_folding() {
 }
 
 void EditorInspector::expand_all_folding() {
+	for (EditorInspectorCategory *category : categories) {
+		category->unfold();
+	}
 	for (EditorInspectorSection *E : sections) {
 		E->unfold();
 	}
@@ -5676,6 +5802,14 @@ void EditorInspector::expand_revertable() {
 	for (const KeyValue<StringName, List<EditorProperty *>> &F : editor_property_map) {
 		for (EditorProperty *E : F.value) {
 			E->expand_revertable();
+
+			if (E->can_revert_to_default()) {
+				for (EditorInspectorCategory *category : categories) {
+					if (category->get_content_vbox()->is_ancestor_of(E)) {
+						category->unfold();
+					}
+				}
+			}
 		}
 	}
 }

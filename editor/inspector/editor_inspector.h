@@ -411,6 +411,9 @@ class EditorInspectorCategory : public Control {
 		Ref<Font> bold_font;
 		int bold_font_size = 0;
 
+		Ref<Texture2D> arrow;
+		Ref<Texture2D> arrow_collapsed;
+		Ref<Texture2D> arrow_collapsed_mirrored;
 		Ref<Texture2D> icon_copy;
 		Ref<Texture2D> icon_paste;
 		Ref<Texture2D> icon_favorites;
@@ -434,6 +437,14 @@ class EditorInspectorCategory : public Control {
 
 	LocalVector<EditorProperty *> category_properties;
 
+	VBoxContainer *content_vbox = nullptr;
+	String fold_key; // Empty if the category can't be folded.
+	bool folded = false;
+
+	bool _is_foldable() const;
+	Ref<Texture2D> _get_arrow() const;
+	void _set_folded(bool p_folded);
+
 	void _handle_menu_option(int p_option);
 	void _popup_context_menu(const Point2i &p_position);
 	void _update_icon();
@@ -446,6 +457,8 @@ protected:
 	virtual void gui_input(const Ref<InputEvent> &p_event) override;
 
 	void _accessibility_action_menu(const Variant &p_data);
+	void _accessibility_action_collapse(const Variant &p_data);
+	void _accessibility_action_expand(const Variant &p_data);
 
 public:
 	void set_as_favorite();
@@ -454,6 +467,12 @@ public:
 	void set_color_level(int p_color_level);
 
 	void register_property(EditorProperty *p_property) { category_properties.push_back(p_property); }
+
+	void setup_content(VBoxContainer *p_content_vbox, const String &p_fold_key);
+	VBoxContainer *get_content_vbox() const { return content_vbox; }
+	void update_content_visibility();
+	void fold();
+	void unfold();
 
 	virtual Size2 get_minimum_size() const override;
 	virtual Control *make_custom_tooltip(const String &p_text) const override;
@@ -802,6 +821,7 @@ private:
 	// Map used to cache the instantiated editors.
 	HashMap<StringName, List<EditorProperty *>> editor_property_map;
 	List<EditorInspectorSection *> sections;
+	LocalVector<EditorInspectorCategory *> categories;
 	HashSet<StringName> pending;
 
 	void _clear(bool p_hide_plugins = true);

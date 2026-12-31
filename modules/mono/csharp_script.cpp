@@ -2203,12 +2203,6 @@ void CSharpScript::_update_exports_values(HashMap<StringName, Variant> &values, 
 void GD_CLR_STDCALL CSharpScript::_add_property_info_list_callback(CSharpScript *p_script, const String *p_current_class_name, void *p_props, int32_t p_count) {
 	GDMonoCache::godotsharp_property_info *props = (GDMonoCache::godotsharp_property_info *)p_props;
 
-#ifdef TOOLS_ENABLED
-	p_script->exported_members_cache.push_back(PropertyInfo(
-			Variant::NIL, p_script->type_info.class_name, PROPERTY_HINT_NONE,
-			p_script->get_path(), PROPERTY_USAGE_CATEGORY));
-#endif
-
 	for (int i = 0; i < p_count; i++) {
 		const GDMonoCache::godotsharp_property_info &prop = props[i];
 
@@ -2283,6 +2277,13 @@ bool CSharpScript::_update_exports(PlaceHolderScriptInstance *p_instance_to_upda
 #endif
 
 		if (GDMonoCache::godot_api_cache_updated) {
+#ifdef TOOLS_ENABLED
+			// Added even if the class has no members, as the callback below is not called in that case.
+			exported_members_cache.push_back(PropertyInfo(
+					Variant::NIL, type_info.class_name, PROPERTY_HINT_NONE,
+					get_path(), PROPERTY_USAGE_CATEGORY));
+#endif
+
 			GDMonoCache::managed_callbacks.ScriptManagerBridge_GetPropertyInfoList(this, &_add_property_info_list_callback);
 
 #ifdef TOOLS_ENABLED
