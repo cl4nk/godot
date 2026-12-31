@@ -45,9 +45,8 @@ public:
 private:
 	Indicator indicator = INDICATOR_MENU;
 	Ref<Texture2D> indicator_icon;
+	float indicator_width = 0.0f;
 
-	float _get_indicator_width() const;
-	float _get_content_margin(Side p_side) const;
 	void _update_indicator();
 	void _draw_indicator();
 
