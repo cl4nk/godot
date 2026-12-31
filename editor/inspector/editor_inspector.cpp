@@ -2075,10 +2075,10 @@ void EditorInspectorCategory::_set_folded(bool p_folded) {
 
 	// Shared by all the objects, so that a class stays folded when selecting another node.
 	PackedStringArray folded_categories = EditorSettings::get_singleton()->get_project_metadata("inspector", "folded_categories", PackedStringArray());
-	if (folded) {
-		folded_categories.push_back(fold_key);
-	} else {
+	if (!folded) {
 		folded_categories.erase(fold_key);
+	} else if (!folded_categories.has(fold_key)) { // The same class can be displayed by several sub-inspectors.
+		folded_categories.push_back(fold_key);
 	}
 	EditorSettings::get_singleton()->set_project_metadata("inspector", "folded_categories", folded_categories);
 
@@ -4593,6 +4593,13 @@ void EditorInspector::update_tree() {
 	VBoxContainer *class_content_vbox = main_vbox; // Content of the current class, which includes its custom categories.
 	String class_fold_key;
 	bool edited_class_found = false;
+	// Name given to the script by the proxies that rename the script and the metadata of the objects they edit.
+	String proxy_script_name;
+	if (Object::cast_to<MultiNodeEdit>(object)) {
+		proxy_script_name = "scripts";
+	} else if (Object::cast_to<EditorDebuggerRemoteObjects>(object)) {
+		proxy_script_name = "Script";
+	}
 
 	List<PropertyInfo> plist;
 	object->get_property_list(&plist, true);
@@ -4779,7 +4786,8 @@ void EditorInspector::update_tree() {
 			continue;
 		}
 
-		if (p.name == "script") {
+		const bool is_renamed_object_data = !proxy_script_name.is_empty() && (p.name == proxy_script_name || p.name.begins_with("Metadata/"));
+		if (p.name == "script" || (is_renamed_object_data && content_vbox != main_vbox)) {
 			// Script should go into its own category, outside of the content of the last class.
 			category_vbox = nullptr;
 			content_vbox = main_vbox;
