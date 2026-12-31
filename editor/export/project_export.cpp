@@ -40,6 +40,7 @@
 #include "editor/export/editor_export.h"
 #include "editor/file_system/editor_file_system.h"
 #include "editor/gui/editor_file_dialog.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/import/resource_importer_texture_settings.h"
 #include "editor/inspector/editor_properties.h"
 #include "editor/settings/editor_settings.h"
@@ -1639,7 +1640,7 @@ ProjectExportDialog::ProjectExportDialog() {
 	preset_hb->add_spacer();
 	preset_vb->add_child(preset_hb);
 
-	add_preset = memnew(MenuButton);
+	add_preset = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	add_preset->set_text(TTRC("Add..."));
 	add_preset->get_popup()->connect("index_pressed", callable_mp(this, &ProjectExportDialog::_add_preset));
 	preset_hb->add_child(add_preset);

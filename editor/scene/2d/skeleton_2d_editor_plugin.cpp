@@ -34,6 +34,7 @@
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
 #include "editor/editor_undo_redo_manager.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/scene/canvas_item_editor_plugin.h"
 #include "scene/gui/dialogs.h"
 #include "scene/gui/menu_button.h"
@@ -91,7 +92,7 @@ void Skeleton2DEditor::_menu_option(int p_option) {
 }
 
 Skeleton2DEditor::Skeleton2DEditor() {
-	options = memnew(MenuButton);
+	options = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 
 	CanvasItemEditor::get_singleton()->add_control_to_menu_panel(options);
 

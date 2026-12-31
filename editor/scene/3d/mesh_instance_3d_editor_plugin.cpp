@@ -35,6 +35,7 @@
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
 #include "editor/editor_undo_redo_manager.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/inspector/multi_node_edit.h"
 #include "editor/scene/3d/node_3d_editor_plugin.h"
 #include "editor/themes/editor_scale.h"
@@ -795,7 +796,7 @@ void MeshInstance3DEditor::_notification(int p_what) {
 }
 
 MeshInstance3DEditor::MeshInstance3DEditor() {
-	options = memnew(MenuButton);
+	options = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	options->set_text(TTR("Mesh"));
 	options->set_switch_on_hover(true);
 	options->set_flat(false);

@@ -38,6 +38,7 @@
 #include "editor/editor_node.h"
 #include "editor/editor_undo_redo_manager.h"
 #include "editor/gui/editor_file_dialog.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/inspector/editor_inspector.h"
 #include "editor/inspector/editor_properties.h"
 #include "editor/settings/editor_settings.h"
@@ -279,7 +280,7 @@ void AnimationNodeBlendTreeEditor::update_graph_immediately() {
 
 		Ref<AnimationNodeAnimation> anim = agnode;
 		if (anim.is_valid()) {
-			MenuButton *mb = memnew(MenuButton);
+			MenuButton *mb = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_SELECTION));
 			mb->set_text(anim->get_animation());
 			mb->set_button_icon(get_editor_theme_icon(SNAME("Animation")));
 			mb->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
@@ -1283,7 +1284,7 @@ AnimationNodeBlendTreeEditor::AnimationNodeBlendTreeEditor() {
 	graph->get_menu_hbox()->add_child(vs);
 	graph->get_menu_hbox()->move_child(vs, 0);
 
-	add_node = memnew(MenuButton);
+	add_node = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	graph->get_menu_hbox()->add_child(add_node);
 	add_node->set_text(TTR("Add Node..."));
 	graph->get_menu_hbox()->move_child(add_node, 0);

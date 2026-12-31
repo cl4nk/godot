@@ -38,6 +38,7 @@
 #include "editor/docks/scene_tree_dock.h"
 #include "editor/editor_node.h"
 #include "editor/editor_undo_redo_manager.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/scene/canvas_item_editor_plugin.h"
 #include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_scale.h"
@@ -696,14 +697,6 @@ void ScenePaint2DEditor::_edit_properties_toggled(bool p_pressed) {
 	_edit_properties();
 }
 
-void ScenePaint2DEditor::_advanced_settings_pressed() {
-	Vector2 pos = advanced_settings_button->get_screen_position() + advanced_settings_button->get_size();
-	advanced_settings_popup->set_position(pos - Vector2(advanced_settings_popup->get_contents_minimum_size().width / 2, 0));
-	advanced_settings_popup->reset_size();
-	advanced_settings_popup->popup();
-	advanced_settings_popup->grab_focus();
-}
-
 void ScenePaint2DEditor::_advanced_settings_id_pressed(int p_id) {
 	switch (p_id) {
 		case MENU_ITEM_FREE_PAINT_MODE:
@@ -957,14 +950,13 @@ ScenePaint2DEditor::ScenePaint2DEditor() {
 	edit_properties_button->set_shortcut_context(CanvasItemEditor::get_singleton());
 	toolbar->add_child(edit_properties_button);
 
-	advanced_settings_button = memnew(Button);
+	advanced_settings_button = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_SELECTION));
+	advanced_settings_button->set_flat(false);
 	advanced_settings_button->set_accessibility_name(TTRC("Advanced Settings"));
-	advanced_settings_button->set_theme_type_variation(SceneStringName(FlatButton));
-	advanced_settings_button->connect(SceneStringName(pressed), callable_mp(this, &ScenePaint2DEditor::_advanced_settings_pressed));
+	advanced_settings_button->set_theme_type_variation("FlatMenuButton");
 	toolbar->add_child(advanced_settings_button);
 
-	advanced_settings_popup = memnew(PopupMenu);
-	add_child(advanced_settings_popup);
+	advanced_settings_popup = advanced_settings_button->get_popup();
 
 	advanced_settings_popup->add_item(TTRC("Free Paint"), MENU_ITEM_FREE_PAINT_MODE);
 	advanced_settings_popup->set_item_metadata(-1, PAINT_MODE_FREE);

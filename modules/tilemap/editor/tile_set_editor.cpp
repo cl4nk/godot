@@ -40,6 +40,7 @@
 #include "editor/editor_undo_redo_manager.h"
 #include "editor/file_system/editor_file_system.h"
 #include "editor/gui/editor_file_dialog.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/inspector/editor_inspector.h"
 #include "editor/settings/editor_command_palette.h"
 #include "editor/settings/editor_settings.h"
@@ -890,7 +891,7 @@ TileSetEditor::TileSetEditor() {
 	split_container_left_side->set_custom_minimum_size(Size2(70, 0) * EDSCALE);
 	split_container->add_child(split_container_left_side);
 
-	source_sort_button = memnew(MenuButton);
+	source_sort_button = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_SELECTION));
 	source_sort_button->set_flat(false);
 	source_sort_button->set_theme_type_variation(SceneStringName(FlatButton));
 	source_sort_button->set_tooltip_text(TTRC("Sort Sources"));
@@ -921,7 +922,7 @@ TileSetEditor::TileSetEditor() {
 	sources_delete_button->connect(SceneStringName(pressed), callable_mp(this, &TileSetEditor::_source_delete_pressed));
 	sources_bottom_actions->add_child(sources_delete_button);
 
-	sources_add_button = memnew(MenuButton);
+	sources_add_button = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	sources_add_button->set_flat(false);
 	sources_add_button->set_theme_type_variation(SceneStringName(FlatButton));
 	sources_add_button->get_popup()->add_item(TTRC("Atlas"));

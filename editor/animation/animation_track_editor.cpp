@@ -44,6 +44,7 @@
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
 #include "editor/editor_undo_redo_manager.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/gui/editor_spin_slider.h"
 #include "editor/gui/editor_validation_panel.h"
 #include "editor/inspector/multi_node_edit.h"
@@ -2063,7 +2064,7 @@ AnimationTimelineEdit::AnimationTimelineEdit() {
 	add_track_hb = memnew(HBoxContainer);
 	add_child(add_track_hb);
 
-	add_track = memnew(MenuButton);
+	add_track = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	add_track->set_tooltip_text(TTRC("Select a new track by type to add to this animation."));
 	add_track->set_position(Vector2(0, 0));
 	add_track_hb->add_child(add_track);
@@ -8509,7 +8510,7 @@ AnimationTrackEditor::AnimationTrackEditor() {
 	auto_fit_bezier->set_accessibility_name(TTRC("Auto Fit Bezier"));
 	bottom_hf->add_child(auto_fit_bezier);
 
-	edit = memnew(MenuButton);
+	edit = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	edit->set_shortcut_context(this);
 	edit->set_text(TTRC("Edit"));
 	edit->set_flat(false);

@@ -40,6 +40,7 @@
 #include "editor/editor_node.h"
 #include "editor/editor_undo_redo_manager.h"
 #include "editor/gui/editor_file_dialog.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/gui/editor_zoom_widget.h"
 #include "editor/gui/filter_line_edit.h"
 #include "editor/inspector/editor_inspector.h"
@@ -701,7 +702,7 @@ MeshLibraryEditor::MeshLibraryEditor() {
 
 	toolbar->add_child(memnew(VSeparator));
 
-	import_scene = memnew(MenuButton);
+	import_scene = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	import_scene->set_text(TTRC("Import"));
 	import_scene->set_flat(false);
 	import_scene->set_theme_type_variation(SceneStringName(FlatButton));

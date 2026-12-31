@@ -38,6 +38,7 @@
 #include "editor/editor_string_names.h"
 #include "editor/file_system/editor_file_system.h"
 #include "editor/gui/editor_file_dialog.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/inspector/editor_inspector.h"
 #include "editor/scene/3d/skeleton_3d_editor_plugin.h"
 #include "editor/settings/editor_settings.h"
@@ -1695,7 +1696,7 @@ SceneImportSettingsDialog::SceneImportSettingsDialog() {
 	HBoxContainer *menu_hb = memnew(HBoxContainer);
 	main_vb->add_child(menu_hb);
 
-	action_menu = memnew(MenuButton);
+	action_menu = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	action_menu->set_text(TTR("Actions..."));
 	// Style the MenuButton like a regular Button to make it more noticeable.
 	action_menu->set_flat(false);

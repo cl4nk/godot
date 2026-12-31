@@ -50,6 +50,7 @@
 #include "editor/editor_undo_redo_manager.h"
 #include "editor/file_system/editor_paths.h"
 #include "editor/gui/editor_icon_manager.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/gui/editor_toaster.h"
 #include "editor/gui/filter_line_edit.h"
 #include "editor/inspector/editor_properties_vector.h"
@@ -7996,7 +7997,7 @@ VisualShaderEditor::VisualShaderEditor() {
 	graph->connect("graph_elements_linked_to_frame_request", callable_mp(this, &VisualShaderEditor::_nodes_linked_to_frame_request));
 	graph->connect("frame_rect_changed", callable_mp(this, &VisualShaderEditor::_frame_rect_changed));
 
-	varying_button = memnew(MenuButton);
+	varying_button = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	varying_button->set_flat(false);
 	varying_button->set_theme_type_variation("FlatMenuButton");
 	varying_button->set_text(TTR("Manage Varyings"));
@@ -8131,7 +8132,7 @@ VisualShaderEditor::VisualShaderEditor() {
 	param_filter->set_h_size_flags(SIZE_EXPAND_FILL);
 	param_filter->set_placeholder(TTR("Filter Parameters"));
 
-	preview_tools = memnew(MenuButton);
+	preview_tools = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	filter_hbox->add_child(preview_tools);
 	preview_tools->set_tooltip_text(TTR("Options"));
 	preview_tools->get_popup()->connect(SceneStringName(id_pressed), callable_mp(this, &VisualShaderEditor::_preview_tools_menu_option));
@@ -8183,7 +8184,7 @@ VisualShaderEditor::VisualShaderEditor() {
 	node_filter->set_h_size_flags(SIZE_EXPAND_FILL);
 	node_filter->set_placeholder(TTR("Search"));
 
-	tools = memnew(MenuButton);
+	tools = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	filter_hb->add_child(tools);
 	tools->set_tooltip_text(TTR("Options"));
 	tools->get_popup()->connect(SceneStringName(id_pressed), callable_mp(this, &VisualShaderEditor::_tools_menu_option));

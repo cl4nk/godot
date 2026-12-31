@@ -38,6 +38,7 @@
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
 #include "editor/editor_undo_redo_manager.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/scene/3d/node_3d_editor_plugin.h"
 #include "editor/scene/3d/node_3d_editor_viewport.h"
 #include "editor/settings/editor_settings.h"
@@ -1099,7 +1100,7 @@ Path3DEditorPlugin::Path3DEditorPlugin() {
 	clear_points_dialog->connect(SceneStringName(confirmed), callable_mp(this, &Path3DEditorPlugin::_clear_points));
 	toolbar->add_child(clear_points_dialog);
 
-	handle_menu = memnew(MenuButton);
+	handle_menu = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	handle_menu->set_flat(false);
 	handle_menu->set_theme_type_variation("FlatMenuButton");
 	handle_menu->set_text(TTR("Options"));

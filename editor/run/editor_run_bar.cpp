@@ -40,6 +40,7 @@
 #include "editor/export/editor_export_platform.h"
 #include "editor/export/editor_export_preset.h"
 #include "editor/gui/editor_bottom_panel.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/gui/editor_quick_open_dialog.h"
 #include "editor/gui/editor_toaster.h"
 #include "editor/run/editor_run_native.h"
@@ -675,7 +676,7 @@ EditorRunBar::EditorRunBar() {
 	ED_SHORTCUT_OVERRIDE("editor/run_current_scene", "macos", KeyModifierMask::META | Key::R);
 
 	if (add_play_xr_mode_options) {
-		MenuButton *menu_button = memnew(MenuButton);
+		MenuButton *menu_button = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 		PopupMenu *popup = menu_button->get_popup();
 		popup->add_item(TTRC("Run Scene in Regular Mode"), RunXRModeMenuItem::OFF);
 		popup->add_item(TTRC("Run Scene in XR Mode"), RunXRModeMenuItem::ON);
@@ -698,7 +699,7 @@ EditorRunBar::EditorRunBar() {
 	ED_SHORTCUT_OVERRIDE("editor/run_specific_scene", "macos", KeyModifierMask::META | KeyModifierMask::SHIFT | Key::R);
 
 	if (add_play_xr_mode_options) {
-		MenuButton *menu_button = memnew(MenuButton);
+		MenuButton *menu_button = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 		PopupMenu *popup = menu_button->get_popup();
 		popup->add_item(TTRC("Run in Regular Mode"), RunXRModeMenuItem::OFF);
 		popup->add_item(TTRC("Run in XR Mode"), RunXRModeMenuItem::ON);
@@ -720,7 +721,7 @@ EditorRunBar::EditorRunBar() {
 	write_movie_panel = memnew(PanelContainer);
 	main_hbox->add_child(write_movie_panel);
 
-	write_movie_button = memnew(MenuButton);
+	write_movie_button = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	PopupMenu *write_movie_popup = write_movie_button->get_popup();
 	write_movie_popup->add_check_item(TTRC("Enable Movie Maker Mode"), MOVIE_MAKER_TOGGLE);
 	write_movie_popup->add_item(TTRC("Open Movie Maker Settings..."), MOVIE_MAKER_OPEN_SETTINGS);

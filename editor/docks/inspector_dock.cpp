@@ -41,6 +41,7 @@
 #include "editor/editor_string_names.h"
 #include "editor/editor_undo_redo_manager.h"
 #include "editor/gui/editor_file_dialog.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/gui/editor_object_selector.h"
 #include "editor/gui/editor_toaster.h"
 #include "editor/script/script_editor_plugin.h"
@@ -844,7 +845,7 @@ InspectorDock::InspectorDock(EditorData &p_editor_data) {
 	search->set_clear_button_enabled(true);
 	property_tools_hb->add_child(search);
 
-	object_menu = memnew(MenuButton);
+	object_menu = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	object_menu->set_flat(false);
 	object_menu->set_theme_type_variation("FlatMenuButton");
 	property_tools_hb->add_child(object_menu);

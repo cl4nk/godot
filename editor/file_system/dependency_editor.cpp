@@ -40,6 +40,7 @@
 #include "editor/editor_string_names.h"
 #include "editor/file_system/editor_file_system.h"
 #include "editor/gui/editor_file_dialog.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/gui/editor_quick_open_dialog.h"
 #include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_scale.h"
@@ -405,7 +406,7 @@ DependencyEditor::DependencyEditor() {
 	filter->connect(SceneStringName(text_changed), callable_mp(this, &DependencyEditor::_update_list).unbind(1));
 	hbc_filter->add_child(filter);
 
-	menu_sort = memnew(MenuButton);
+	menu_sort = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_SELECTION));
 	menu_sort->set_flat(false);
 	menu_sort->set_theme_type_variation("FlatMenuButton");
 	menu_sort->set_tooltip_text(TTRC("Sort Dependencies"));

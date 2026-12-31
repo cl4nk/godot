@@ -34,6 +34,7 @@
 #include "core/object/callable_mp.h"
 #include "editor/editor_node.h"
 #include "editor/editor_undo_redo_manager.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/scene/3d/gizmos/gizmo_3d_helper.h"
 #include "editor/scene/3d/node_3d_editor_plugin.h"
 #include "editor/settings/editor_settings.h"
@@ -153,7 +154,7 @@ void CSGShapeEditor::_create_baked_collision_shape() {
 }
 
 CSGShapeEditor::CSGShapeEditor() {
-	options = memnew(MenuButton);
+	options = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	options->hide();
 	options->set_text(TTR("CSG"));
 	options->set_switch_on_hover(true);

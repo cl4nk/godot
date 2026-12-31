@@ -35,6 +35,7 @@
 #include "core/object/class_db.h"
 #include "editor/editor_node.h"
 #include "editor/editor_undo_redo_manager.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/scene/canvas_item_editor_plugin.h"
 #include "scene/2d/camera_2d.h"
 #include "scene/gui/menu_button.h"
@@ -302,7 +303,7 @@ void Camera2DEditor::_bind_methods() {
 Camera2DEditor::Camera2DEditor(EditorPlugin *p_plugin) {
 	plugin = p_plugin;
 
-	options = memnew(MenuButton);
+	options = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	options->set_text(TTRC("Camera2D"));
 	options->set_flat(false);
 	options->set_theme_type_variation("FlatMenuButtonNoIconTint");

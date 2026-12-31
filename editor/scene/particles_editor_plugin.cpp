@@ -33,6 +33,7 @@
 #include "core/object/callable_mp.h"
 #include "editor/docks/scene_tree_dock.h"
 #include "editor/editor_undo_redo_manager.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/settings/editor_settings.h"
 #include "scene/gui/box_container.h"
 #include "scene/gui/menu_button.h"
@@ -106,7 +107,7 @@ ParticlesEditorPlugin::ParticlesEditorPlugin() {
 	toolbar = memnew(HBoxContainer);
 	toolbar->hide();
 
-	menu = memnew(MenuButton);
+	menu = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	menu->set_switch_on_hover(true);
 	menu->set_flat(false);
 	menu->set_theme_type_variation("FlatMenuButtonNoIconTint");

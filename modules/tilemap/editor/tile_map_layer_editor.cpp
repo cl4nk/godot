@@ -42,6 +42,7 @@
 #include "core/os/keyboard.h"
 #include "editor/editor_node.h"
 #include "editor/editor_undo_redo_manager.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/inspector/editor_resource_preview.h"
 #include "editor/inspector/multi_node_edit.h"
 #include "editor/scene/canvas_item_editor_plugin.h"
@@ -2399,7 +2400,7 @@ TileMapLayerEditorTilesPlugin::TileMapLayerEditorTilesPlugin() {
 	split_container_left_side->set_custom_minimum_size(Size2(70, 0) * EDSCALE);
 	atlas_sources_split_container->add_child(split_container_left_side);
 
-	source_sort_button = memnew(MenuButton);
+	source_sort_button = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_SELECTION));
 	source_sort_button->set_flat(false);
 	source_sort_button->set_theme_type_variation("FlatMenuButton");
 	source_sort_button->set_tooltip_text(TTRC("Sort sources"));
@@ -4671,7 +4672,7 @@ TileMapLayerEditor::TileMapLayerEditor() {
 	tile_map_toolbar->add_child(toggle_grid_button);
 
 	// Advanced settings menu button.
-	advanced_menu_button = memnew(MenuButton);
+	advanced_menu_button = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	advanced_menu_button->set_flat(false);
 	advanced_menu_button->set_tooltip_text(TTRC("Advanced settings."));
 	advanced_menu_button->set_theme_type_variation(SceneStringName(FlatButton));

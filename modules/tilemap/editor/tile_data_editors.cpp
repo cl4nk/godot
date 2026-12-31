@@ -40,6 +40,7 @@
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
 #include "editor/editor_undo_redo_manager.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/inspector/editor_properties.h"
 #include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_scale.h"
@@ -975,7 +976,7 @@ GenericTilePolygonEditor::GenericTilePolygonEditor() {
 
 	toolbar->add_child(memnew(VSeparator));
 
-	button_pixel_snap = memnew(MenuButton);
+	button_pixel_snap = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_SELECTION));
 	toolbar->add_child(button_pixel_snap);
 	button_pixel_snap->set_flat(false);
 	button_pixel_snap->set_accessibility_name(TTRC("Snap"));

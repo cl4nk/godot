@@ -35,6 +35,7 @@
 #include "core/os/keyboard.h"
 #include "editor/editor_node.h"
 #include "editor/editor_undo_redo_manager.h"
+#include "editor/gui/editor_menu_button.h"
 #include "editor/scene/canvas_item_editor_plugin.h"
 #include "editor/settings/editor_settings.h"
 #include "scene/gui/dialogs.h"
@@ -904,7 +905,7 @@ Path2DEditor::Path2DEditor() {
 	clear_points_dialog->connect(SceneStringName(confirmed), callable_mp(this, &Path2DEditor::_mode_selected).bind(MODE_CLEAR_POINTS));
 	toolbar->add_child(clear_points_dialog);
 
-	handle_menu = memnew(MenuButton);
+	handle_menu = memnew(EditorMenuButton(EditorMenuButton::INDICATOR_MENU));
 	handle_menu->set_flat(false);
 	handle_menu->set_theme_type_variation("FlatMenuButton");
 	handle_menu->set_text(TTR("Options"));
